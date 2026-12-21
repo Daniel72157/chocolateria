@@ -4,7 +4,7 @@ import { validate } from '../../middleware/validate.js';
 import { postInput, type PostInput } from '../../../shared/schemas.js';
 
 const router = Router();
-const SELECT = 'id, kind, title, video_url, body, is_published, is_pinned, allow_comments, created_at, post_media(url, path, width, height, sort_order)';
+const SELECT = 'id, kind, title, video_url, video_path, body, is_published, is_pinned, allow_comments, created_at, post_media(url, path, width, height, sort_order)';
 
 async function saveMedia(postId: string, p: PostInput) {
   const { data: old } = await supabase.from('post_media').select('path').eq('post_id', postId);
@@ -18,8 +18,15 @@ async function saveMedia(postId: string, p: PostInput) {
   if (stale.length) await supabase.storage.from('posts').remove(stale);
 }
 
+/** Borra del bucket `videos` el archivo que la entrevista tenía antes, si ya no lo usa. */
+async function dropOldVideo(oldPath: string | null | undefined, newPath: string | null) {
+  if (oldPath && oldPath !== newPath && !oldPath.startsWith('seed/')) await supabase.storage.from('videos').remove([oldPath]);
+}
+
 const row = (p: PostInput) => ({
   kind: p.kind, title: p.title || null, video_url: p.videoUrl || null,
+  // Sin enlace no hay archivo: un video_path suelto se descarta.
+  video_path: p.videoUrl ? (p.videoPath ?? null) : null,
   body: p.body ?? null, is_published: p.isPublished, is_pinned: p.isPinned, allow_comments: p.allowComments,
 });
 
@@ -66,9 +73,12 @@ router.post('/', validate(postInput), async (req, res, next) => {
 router.put('/:id', validate(postInput), async (req, res, next) => {
   try {
     const p = req.body as PostInput;
-    const { error } = await supabase.from('posts').update(row(p)).eq('id', req.params.id);
+    const { data: before } = await supabase.from('posts').select('video_path').eq('id', req.params.id).maybeSingle();
+    const fields = row(p);
+    const { error } = await supabase.from('posts').update(fields).eq('id', req.params.id);
     if (error) throw error;
     await saveMedia(req.params.id, p);
+    await dropOldVideo(before?.video_path, fields.video_path);
     res.json({ data: { id: req.params.id } });
   } catch (e) { next(e); }
 });
@@ -78,8 +88,10 @@ router.delete('/:id', async (req, res, next) => {
     const { data: media } = await supabase.from('post_media').select('path').eq('post_id', req.params.id);
     const paths = (media ?? []).map((m) => m.path).filter((p) => !p.startsWith('seed/'));
     if (paths.length) await supabase.storage.from('posts').remove(paths);
+    const { data: post } = await supabase.from('posts').select('video_path').eq('id', req.params.id).maybeSingle();
     const { error } = await supabase.from('posts').delete().eq('id', req.params.id);
     if (error) throw error;
+    await dropOldVideo(post?.video_path, null);
     res.json({ data: { ok: true } });
   } catch (e) { next(e); }
 });

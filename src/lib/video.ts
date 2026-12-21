@@ -1,3 +1,5 @@
+import { MAX_VIDEO_MB, VIDEO_TYPES } from '../../shared/schemas';
+
 /** Convierte el enlace que pega el administrador de un video en algo que se pueda reproducir en la página. */
 export type Embed = { kind: 'iframe'; src: string } | { kind: 'video'; src: string } | { kind: 'link'; src: string };
 
@@ -21,4 +23,11 @@ export function toEmbed(raw: string): Embed {
   }
   if (/\.(mp4|webm|mov)$/i.test(u.pathname)) return { kind: 'video', src: u.href };
   return { kind: 'link', src: u.href };
+}
+
+/** Revisa que el archivo sea un video admitido y no pase del tamaño máximo. Devuelve el mensaje de error o null. */
+export function checkVideo(file: { type: string; size: number }): string | null {
+  if (!(VIDEO_TYPES as readonly string[]).includes(file.type)) return 'Formato no admitido: sube un video MP4, WebM o MOV.';
+  if (file.size > MAX_VIDEO_MB * 1024 * 1024) return `El video pesa más de ${MAX_VIDEO_MB} MB. Comprímelo o súbelo a YouTube y pega el enlace.`;
+  return null;
 }

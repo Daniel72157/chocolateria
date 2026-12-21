@@ -50,6 +50,7 @@ export type Post = {
   kind?: 'publicacion' | 'entrevista';
   title?: string | null;
   video_url?: string | null;
+  video_path?: string | null;
   body: string | null;
   is_pinned: boolean;
   allow_comments?: boolean;

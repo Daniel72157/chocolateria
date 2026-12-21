@@ -10,5 +10,15 @@ export function toCartItem(p: Product, variantId?: string | null): Omit<CartItem
     unitPrice: p.price_on_request ? null : (v?.price_cop ?? p.price_cop), minQty: p.min_qty,
   };
 }
+/** Costo del domicilio con la misma regla del backend (server/lib/orders.ts): gratis desde `free_delivery_from`.
+ *  Si el pedido se recoge en la tienda, no hay costo. */
+export function deliveryFeeFor(
+  s: { delivery_fee: number; free_delivery_from: number | null },
+  subtotal: number,
+  isDelivery = true,
+) {
+  if (!isDelivery) return 0;
+  return s.free_delivery_from !== null && subtotal >= s.free_delivery_from ? 0 : s.delivery_fee;
+}
 export const startPrice = (p: Product) =>
   p.price_on_request ? null : p.product_variants.length ? Math.min(...p.product_variants.map((v) => v.price_cop)) : p.price_cop;

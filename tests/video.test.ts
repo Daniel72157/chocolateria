@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { toEmbed } from '../src/lib/video';
+import { checkVideo, toEmbed } from '../src/lib/video';
 
 describe('toEmbed', () => {
   it('reconoce los enlaces de YouTube', () => {
@@ -17,6 +17,8 @@ describe('toEmbed', () => {
   });
   it('reproduce directamente los archivos de video', () => {
     expect(toEmbed('https://sitio.com/video.MP4')).toEqual({ kind: 'video', src: 'https://sitio.com/video.MP4' });
+    const subido = 'https://abc.supabase.co/storage/v1/object/public/videos/tmp/1234.mov';
+    expect(toEmbed(subido)).toEqual({ kind: 'video', src: subido });
   });
   it('ofrece un enlace simple cuando no puede incrustar', () => {
     expect(toEmbed('https://youtube.com/@canal')).toMatchObject({ kind: 'link' });
@@ -24,5 +26,19 @@ describe('toEmbed', () => {
     expect(toEmbed('https://drive.google.com/drive/folders/1')).toMatchObject({ kind: 'link' });
     expect(toEmbed('https://otro.com/pagina')).toEqual({ kind: 'link', src: 'https://otro.com/pagina' });
     expect(toEmbed('esto no es un enlace')).toEqual({ kind: 'link', src: 'esto no es un enlace' });
+  });
+});
+
+describe('checkVideo', () => {
+  const MB = 1024 * 1024;
+  it('acepta MP4, WebM y MOV hasta 50 MB', () => {
+    expect(checkVideo({ type: 'video/mp4', size: 10 * MB })).toBeNull();
+    expect(checkVideo({ type: 'video/webm', size: 50 * MB })).toBeNull();
+    expect(checkVideo({ type: 'video/quicktime', size: MB })).toBeNull();
+  });
+  it('rechaza otros formatos y archivos muy pesados', () => {
+    expect(checkVideo({ type: 'video/x-msvideo', size: MB })).toMatch(/Formato no admitido/);
+    expect(checkVideo({ type: 'image/png', size: MB })).toMatch(/Formato no admitido/);
+    expect(checkVideo({ type: 'video/mp4', size: 51 * MB })).toMatch(/50 MB/);
   });
 });

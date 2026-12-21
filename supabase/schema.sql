@@ -60,7 +60,7 @@ create table catalogs (
   tagline text,
   description text,
   cover_url text,
-  accent text not null default 'caramelo',
+  accent text not null default 'oro',
   sort_order int not null default 0
 );
 
@@ -308,10 +308,10 @@ update store_settings set
     then '[{"day":"Lunes a viernes","hours":"8:00 a. m. – 5:00 p. m."}]'::jsonb else plant_opening_hours end
 where id = 1;
 -- Opcional: datos de la tienda (punto físico). Quita los "--" para aplicarlos.
-update store_settings set whatsapp_number = '573025556304',
-address = 'Calle 60 #57-22, local 104, Centro Comercial Quirinal, Bogotá',
-opening_hours = '[{"day":"Lunes a sábado","hours":"10:00 a. m. – 7:00 p. m."},{"day":"Domingos","hours":"10:00 a. m. – 6:00 p. m."}]'::jsonb
-where id = 1;
+-- update store_settings set whatsapp_number = '573025556304',
+-- address = 'Calle 60 #57-22, local 104, Centro Comercial Quirinal, Bogotá',
+-- opening_hours = '[{"day":"Lunes a sábado","hours":"10:00 a. m. – 7:00 p. m."},{"day":"Domingos","hours":"10:00 a. m. – 6:00 p. m."}]'::jsonb
+-- where id = 1;
 
 -- =========================================
 -- Entrevistas: usan la misma tabla del blog (posts) con kind = 'entrevista'.
@@ -415,3 +415,21 @@ alter table store_settings add column if not exists tiktok_url text;
 alter table store_settings add column if not exists plant_instagram_url text;
 alter table store_settings add column if not exists plant_facebook_url text;
 alter table store_settings add column if not exists plant_tiktok_url text;
+
+-- =========================================
+-- Color de los catálogos: la página solo entiende 'oro', 'bosque' e 'ink'.
+-- Corrige el valor por defecto antiguo ('caramelo'). Se puede ejecutar varias veces sin problema.
+-- =========================================
+alter table catalogs alter column accent set default 'oro';
+update catalogs set accent = 'oro' where accent not in ('oro','bosque','ink');
+
+-- =========================================
+-- Videos de las entrevistas subidos como archivo (además de los enlaces de YouTube, Vimeo, etc.).
+-- video_url guarda la URL pública y video_path la ruta en el bucket, para poder borrarlo.
+-- 50 MB es el máximo por archivo del plan gratuito de Supabase; en planes de pago se puede subir
+-- (cambiar también MAX_VIDEO_MB en shared/schemas.ts). Se puede ejecutar varias veces sin problema.
+-- =========================================
+alter table posts add column if not exists video_path text;
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values
+  ('videos', 'videos', true, 52428800, array['video/mp4','video/webm','video/quicktime'])
+on conflict (id) do update set file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;

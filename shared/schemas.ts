@@ -104,6 +104,8 @@ export const postInput = z
     kind: z.enum(POST_KINDS).default('publicacion'),
     title: z.string().trim().max(160).optional(),
     videoUrl: z.string().trim().url('Enlace de video inválido').or(z.literal('')).optional(),
+    /** Ruta en el bucket `videos` cuando el video se subió como archivo (null = enlace externo). */
+    videoPath: z.string().min(3).nullable().optional(),
     body: z.string().trim().max(5000).optional(),
     isPublished: z.boolean().default(true),
     isPinned: z.boolean().default(false),
@@ -213,14 +215,24 @@ export const aboutInput = z.object({
     .max(12),
 });
 
-export const BUCKETS = ['products', 'posts', 'catalogs', 'awards', 'land'] as const;
+export const BUCKETS = ['products', 'posts', 'catalogs', 'awards', 'land', 'videos'] as const;
+export const VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime'] as const;
+/** Tamaño máximo de un video subido (debe coincidir con file_size_limit del bucket `videos`). */
+export const MAX_VIDEO_MB = 50;
+/** Extensión del archivo guardado según su tipo. */
+export const FILE_EXT: Record<string, string> = {
+  'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png', 'application/pdf': 'pdf',
+  'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov',
+};
+const isVideo = (t: string) => (VIDEO_TYPES as readonly string[]).includes(t);
 export const signInput = z
   .object({
     bucket: z.enum(BUCKETS),
     folder: z.string().regex(/^[a-z0-9-]+$/),
-    contentType: z.enum(['image/webp', 'image/jpeg', 'image/png', 'application/pdf']),
+    contentType: z.enum(['image/webp', 'image/jpeg', 'image/png', 'application/pdf', ...VIDEO_TYPES]),
   })
-  .refine((s) => s.contentType !== 'application/pdf' || s.bucket === 'awards', { message: 'Los PDF solo se permiten en reconocimientos', path: ['contentType'] });
+  .refine((s) => s.contentType !== 'application/pdf' || s.bucket === 'awards', { message: 'Los PDF solo se permiten en reconocimientos', path: ['contentType'] })
+  .refine((s) => isVideo(s.contentType) === (s.bucket === 'videos'), { message: 'Los videos solo se suben al bucket de videos, y ese bucket solo acepta videos', path: ['contentType'] });
 export const deleteUploadInput = z.object({
   bucket: z.enum(BUCKETS),
   path: z.string().min(3),

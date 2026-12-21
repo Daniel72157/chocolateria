@@ -3,12 +3,15 @@ import { Minus, Plus } from 'lucide-react';
 import { cartSubtotal, groupByCatalog, hasOnRequest, useCart } from '../../store/cart';
 import { useSettings } from '../../hooks/useProducts';
 import { cop } from '../../lib/format';
+import { deliveryFeeFor } from '../../lib/cart-helpers';
 
 /** La comanda: el mismo pedido que llegará a WhatsApp, armándose en vivo mientras eliges. */
 export default function Comanda({ className = '' }: { className?: string }) {
   const { items, setQty, remove } = useCart();
   const { data: s } = useSettings();
   const subtotal = cartSubtotal(items);
+  // Se calcula como si fuera a domicilio: el cliente elige la entrega en el siguiente paso.
+  const fee = s && items.length ? deliveryFeeFor(s, subtotal) : 0;
   const groups = groupByCatalog(items);
   const today = new Date().toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' });
   return (
@@ -43,11 +46,12 @@ export default function Comanda({ className = '' }: { className?: string }) {
 
       <dl className="mt-4 grid gap-1">
         <div className="flex justify-between"><dt>Subtotal</dt><dd className="num">{cop(subtotal)}</dd></div>
-        <div className="flex justify-between"><dt>Domicilio</dt><dd className="num text-right">{s ? (s.delivery_fee ? cop(s.delivery_fee) : 'Se acuerda por WhatsApp') : '—'}</dd></div>
+        <div className="flex justify-between"><dt>Domicilio</dt><dd className="num text-right">{!s ? '—' : !s.delivery_fee ? 'Se acuerda por WhatsApp' : fee ? cop(fee) : 'Gratis'}</dd></div>
       </dl>
+      {fee > 0 && <p className="text-base text-tierra">Si recoges en la tienda, no pagas domicilio.</p>}
       {s?.free_delivery_from != null && <p className="text-base text-tierra">Domicilio gratis desde {cop(s.free_delivery_from)}.</p>}
       {hasOnRequest(items) && <p className="text-base mt-1">+ productos con precio a convenir</p>}
-      <p className="mt-3 bg-ink px-4 py-3 text-papel"><span className="flex justify-between font-display text-xl"><span>Total</span><span className="num">{cop(subtotal + (s?.delivery_fee && s.free_delivery_from != null && subtotal >= s.free_delivery_from ? 0 : s?.delivery_fee ?? 0) * (items.length ? 1 : 0))}</span></span></p>
+      <p className="mt-3 bg-ink px-4 py-3 text-papel"><span className="flex justify-between font-display text-xl"><span>{fee > 0 ? 'Total con domicilio' : 'Total'}</span><span className="num">{cop(subtotal + fee)}</span></span></p>
 
       <Link to={items.length ? '/pedido' : '/tienda'} className={`btn mt-5 w-full ${items.length ? 'btn-wa' : 'btn-primary'}`}>
         {items.length ? 'Enviar mi pedido por WhatsApp' : 'Ver los catálogos'}

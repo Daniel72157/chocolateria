@@ -38,6 +38,10 @@ describe('signInput', () => {
     expect(signInput.safeParse({ bucket: 'awards', folder: 'tmp', contentType: 'application/pdf' }).success).toBe(true);
     expect(signInput.safeParse({ bucket: 'posts', folder: 'tmp', contentType: 'application/pdf' }).success).toBe(false);
     expect(signInput.safeParse({ bucket: 'land', folder: 'tmp', contentType: 'image/webp' }).success).toBe(true);
+    expect(signInput.safeParse({ bucket: 'videos', folder: 'tmp', contentType: 'video/mp4' }).success).toBe(true);
+    expect(signInput.safeParse({ bucket: 'videos', folder: 'tmp', contentType: 'video/quicktime' }).success).toBe(true);
+    expect(signInput.safeParse({ bucket: 'posts', folder: 'tmp', contentType: 'video/mp4' }).success).toBe(false);
+    expect(signInput.safeParse({ bucket: 'videos', folder: 'tmp', contentType: 'image/webp' }).success).toBe(false);
   });
 });
 

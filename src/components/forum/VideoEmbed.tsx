@@ -13,7 +13,7 @@ export default function VideoEmbed({ url, title }: { url: string; title: string 
   return (
     <div className="aspect-video w-full overflow-hidden bg-ink">
       {e.kind === 'video'
-        ? <video src={e.src} controls preload="metadata" className="h-full w-full" title={title} />
+        ? <video src={e.src} controls playsInline preload="metadata" className="h-full w-full" title={title} />
         : <iframe src={e.src} title={title} loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" className="h-full w-full border-0" />}
     </div>
   );

@@ -7,6 +7,7 @@ import Seo from '../components/ui/Seo';
 import { Input, Textarea } from '../components/ui/Field';
 import { api, ApiError } from '../lib/api';
 import { cop } from '../lib/format';
+import { deliveryFeeFor } from '../lib/cart-helpers';
 import { phoneCO } from '../../shared/schemas';
 import { cartSubtotal, groupByCatalog, hasOnRequest, useCart } from '../store/cart';
 import { useSettings } from '../hooks/useProducts';
@@ -53,7 +54,7 @@ export default function Checkout() {
   const method = watch('method');
 
   const subtotal = cartSubtotal(items);
-  const fee = method === 'domicilio' && s ? (s.free_delivery_from != null && subtotal >= s.free_delivery_from ? 0 : s.delivery_fee) : 0;
+  const fee = s ? deliveryFeeFor(s, subtotal, method === 'domicilio') : 0;
 
   const onSubmit = async (f: Form) => {
     try {

@@ -2,14 +2,14 @@ import { Router } from 'express';
 import { randomUUID } from 'node:crypto';
 import { supabase } from '../lib/supabase.js';
 import { validate } from '../middleware/validate.js';
-import { deleteUploadInput, signInput } from '../../shared/schemas.js';
+import { deleteUploadInput, FILE_EXT, signInput } from '../../shared/schemas.js';
 
 const router = Router();
 
 router.post('/sign', validate(signInput), async (req, res, next) => {
   try {
     const { bucket, folder, contentType } = req.body;
-    const ext = contentType.split('/')[1];
+    const ext = FILE_EXT[contentType];
     const path = `${folder}/${randomUUID()}.${ext}`;
     const { data, error } = await supabase.storage.from(bucket).createSignedUploadUrl(path);
     if (error) throw error;

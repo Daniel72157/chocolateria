@@ -1,12 +1,15 @@
 import imageCompression from 'browser-image-compression';
 import { api } from './api';
 import { supabase } from './supabase';
+import type { VIDEO_TYPES } from '../../shared/schemas';
+import { checkVideo } from './video';
 
-export type Bucket = 'products' | 'posts' | 'catalogs' | 'awards' | 'land';
+export type Bucket = 'products' | 'posts' | 'catalogs' | 'awards' | 'land' | 'videos';
+type UploadType = 'image/webp' | 'application/pdf' | (typeof VIDEO_TYPES)[number];
 type Uploaded = { url: string; path: string; width?: number; height?: number };
 
 /** Pide URL firmada al backend y sube el archivo directo a Storage. */
-async function uploadBlob(bucket: Bucket, folder: string, blob: Blob, contentType: 'image/webp' | 'application/pdf') {
+async function uploadBlob(bucket: Bucket, folder: string, blob: Blob, contentType: UploadType) {
   const sig = await api<{ path: string; token: string; publicUrl: string }>('/admin/uploads/sign', {
     method: 'POST', body: JSON.stringify({ bucket, folder, contentType }),
   });
@@ -25,6 +28,13 @@ export async function uploadImage(bucket: Bucket, folder: string, file: File | B
 
 /** Sube un PDF tal cual (sin comprimir). */
 export const uploadPdf = (bucket: Bucket, folder: string, file: File) => uploadBlob(bucket, folder, file, 'application/pdf');
+
+/** Sube un video tal cual (sin comprimir) al bucket `videos`. */
+export async function uploadVideo(folder: string, file: File) {
+  const err = checkVideo(file);
+  if (err) throw new Error(err);
+  return uploadBlob('videos', folder, file, file.type as (typeof VIDEO_TYPES)[number]);
+}
 
 /** Dibuja la primera página de un PDF y la devuelve como imagen WebP (lado mayor ≈ 1600 px). */
 export async function pdfFirstPage(file: File): Promise<Blob> {
