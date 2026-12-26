@@ -119,12 +119,12 @@ function VideoField({ kind, value, onChange, folder, savedPath, onBusy, required
               <div className={`grid gap-3 ${canUpload ? 'sm:grid-cols-2' : ''}`}>
                 <button type="button" onClick={() => setPicker(true)} className="flex w-full flex-col items-center gap-2 border-2 border-dashed border-tierra/40 bg-crema p-6 text-center hover:bg-arena">
                   <FolderOpen size={28} aria-hidden /><span className="font-semibold">Elegir de Drive</span>
-                  <span className="t-small text-tierra">Un video que ya está en la carpeta de {driveKind === 'video' ? 'videos' : 'entrevistas'}.</span>
+                  <span className="t-small text-tierra">Un video que ya está en la carpeta «Página web · {driveKind === 'video' ? 'Videos' : 'Entrevistas'}».</span>
                 </button>
                 {canUpload && (
                   <label htmlFor="pvd" className="flex cursor-pointer flex-col items-center gap-2 border-2 border-dashed border-tierra/40 bg-crema p-6 text-center hover:bg-arena">
                     <CloudUpload size={28} aria-hidden /><span className="font-semibold">Subir a Drive</span>
-                    <span className="t-small text-tierra">Desde tu equipo a la carpeta de {driveKind === 'video' ? 'videos' : 'entrevistas'}.</span>
+                    <span className="t-small text-tierra">Desde tu equipo a la carpeta «Página web · {driveKind === 'video' ? 'Videos' : 'Entrevistas'}».</span>
                   </label>
                 )}
               </div>

@@ -31,7 +31,7 @@ export default function DrivePicker({ kind, open, onClose, onPick, selectedId }:
   return (
     <Modal open={open} onClose={onClose} label="Elegir un video de Google Drive" className="!max-w-4xl p-6 sm:p-8">
       <h2 className="t-h3 mb-1 pr-12 font-display text-3xl">{kind === 'video' ? 'Videos' : 'Entrevistas'} en Google Drive</h2>
-      <p className="t-small mb-5 text-tierra">Sube el video a la carpeta de {kind === 'video' ? 'videos' : 'entrevistas'} en Drive y luego elígelo aquí. Los más recientes salen primero.</p>
+      <p className="t-small mb-5 text-tierra">Videos de la carpeta «Página web · {kind === 'video' ? 'Videos' : 'Entrevistas'}» de tu Drive. Los más recientes salen primero.</p>
       <div className="mb-5 flex gap-2">
         <label htmlFor="dq" className="sr-only">Buscar por nombre</label>
         <div className="relative flex-1">

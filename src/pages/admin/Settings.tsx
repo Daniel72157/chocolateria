@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CloudUpload, Plus, Trash2 } from 'lucide-react';
+import { CloudUpload, FolderOpen, Plus, Trash2 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAdminGet, useAdminMutation, json } from '../../hooks/useAdmin';
 import { useAbout, useSettings } from '../../hooks/useProducts';
-import { driveFolderInput, settingsInput } from '../../../shared/schemas';
+import { settingsInput } from '../../../shared/schemas';
 import ImageList from '../../components/ui/ImageList';
 import { toast } from '../../store/toast';
 import type { DriveStatus, OpeningHour } from '../../../shared/types';
@@ -27,12 +27,9 @@ function HoursEditor({ id, hours, setHours }: { id: string; hours: OpeningHour[]
   );
 }
 
-/** Carpetas de Google Drive de donde salen los videos del botón «Elegir de Drive»: una para Videos y otra para Entrevistas
- *  (no son públicas: se guardan en admin_settings). */
+/** Google Drive en el panel: conectar la cuenta (la página crea y usa sus dos carpetas) y abrir esas carpetas. */
 function DriveFolder() {
   const { data } = useAdminGet<DriveStatus>(['drive-folder'], '/admin/drive/folder');
-  const [folders, setFolders] = useState({ video: '', entrevista: '' });
-  useEffect(() => { if (data) setFolders({ video: data.video, entrevista: data.entrevista }); }, [data]);
   // Resultado de la conexión con Google (vuelve a /admin/ajustes?drive=ok|cancelado|error).
   const [params, setParams] = useSearchParams();
   useEffect(() => {
@@ -45,41 +42,33 @@ function DriveFolder() {
   }, [params, setParams]);
   const connect = useAdminMutation(async () => { window.location.href = (await api<{ url: string }>('/admin/drive/oauth/start', json('POST', {}))).url; });
   const disconnect = useAdminMutation(() => api('/admin/drive/oauth', json('DELETE')), { invalidate: [['admin', 'drive-folder']], ok: 'Google Drive desconectado' });
-  const save = useAdminMutation((p: unknown) => api('/admin/drive/folder', json('PUT', p)), { invalidate: [['admin', 'drive-folder'], ['admin', 'drive-videos']], ok: 'Carpetas de Drive guardadas' });
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const r = driveFolderInput.safeParse(folders);
-    if (!r.success) return toast.error(r.error.issues[0].message);
-    save.mutate(r.data);
-  };
+  const folders = ([['video', 'Página web · Videos'], ['entrevista', 'Página web · Entrevistas']] as const).filter(([k]) => data?.[k]);
   return (
-    <form onSubmit={submit} aria-labelledby="dv" className="grid gap-4 bg-crema p-5">
+    <section aria-labelledby="dv" className="grid gap-4 bg-crema p-5">
       <h2 id="dv" className="font-display text-2xl">Videos de Google Drive</h2>
-      <p className="t-small">De estas carpetas salen los videos del botón «Elegir de Drive». Comparte cada una como <strong>«Cualquier persona con el enlace»</strong> (Lector) y guarda en ellas solo videos que puedan ser públicos.</p>
-      {([['video', 'Carpeta de la página Videos'], ['entrevista', 'Carpeta de Entrevistas']] as const).map(([k, l]) => (
-        <div key={k}><label className="label" htmlFor={`s-drive-${k}`}>{l}</label>
-          <input id={`s-drive-${k}`} type="url" inputMode="url" className="field !bg-papel" placeholder="https://drive.google.com/drive/folders/…" value={folders[k]} onChange={(e) => setFolders({ ...folders, [k]: e.target.value })} /></div>
-      ))}
-      {data && !data.keyConfigured && <p role="note" className="t-small font-semibold text-rojo">Falta la clave de Google en el servidor (variable GOOGLE_API_KEY). Sin ella no se pueden listar los videos.</p>}
-      <div className="grid gap-3 bg-papel p-4">
-        <p className="font-semibold">Subir videos a Drive desde el panel</p>
-        {data && !data.oauthConfigured ? (
-          <p className="t-small text-rojo">Faltan GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET en el servidor.</p>
-        ) : data?.connected ? (
-          <>
-            <p className="t-small">Conectado{data.email ? <> con <strong>{data.email}</strong></> : null}. Los videos se suben a las carpetas de arriba.</p>
-            <button type="button" className="btn btn-light btn-sm justify-self-start" disabled={disconnect.isPending}
-              onClick={() => { if (window.confirm('¿Desconectar Google Drive? Los videos ya subidos siguen en Drive y en la página.')) disconnect.mutate(); }}>Desconectar</button>
-          </>
-        ) : (
-          <>
-            <p className="t-small">Inicia sesión con la cuenta de Google donde quieres guardar los videos. La página crea dos carpetas en ese Drive, «Página web · Videos» y «Página web · Entrevistas», compartidas como Lector, y las pone arriba. Solo en esas carpetas se puede subir desde el panel (ahí también puedes subir a mano desde Drive).</p>
-            <button type="button" className="btn btn-primary btn-sm justify-self-start" disabled={connect.isPending || !data} onClick={() => connect.mutate()}><CloudUpload size={16} aria-hidden /> Conectar Google Drive</button>
-          </>
-        )}
-      </div>
-      <button type="submit" className="btn btn-primary justify-self-start" disabled={save.isPending}>Guardar carpetas</button>
-    </form>
+      {data && !data.oauthConfigured ? (
+        <p className="t-small font-semibold text-rojo">Faltan GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET en el servidor.</p>
+      ) : data?.connected ? (
+        <>
+          <p className="t-small">Conectado{data.email ? <> con <strong>{data.email}</strong></> : null}. Los videos de Videos y Entrevistas se suben a estas carpetas y se eligen de ellas. También puedes subir videos a mano desde Drive; no les cambies el nombre ni las borres.</p>
+          {folders.length > 0 && (
+            <div className="flex flex-wrap gap-3">
+              {folders.map(([k, l]) => (
+                <a key={k} href={data[k]} target="_blank" rel="noreferrer" className="btn btn-soft btn-sm"><FolderOpen size={16} aria-hidden /> {l}</a>
+              ))}
+            </div>
+          )}
+          <button type="button" className="btn btn-light btn-sm justify-self-start" disabled={disconnect.isPending}
+            onClick={() => { if (window.confirm('¿Desconectar Google Drive? Los videos ya subidos siguen en Drive y en la página.')) disconnect.mutate(); }}>Desconectar</button>
+        </>
+      ) : (
+        <>
+          <p className="t-small">Inicia sesión con la cuenta de Google donde quieres guardar los videos. La página crea dos carpetas en ese Drive, «Página web · Videos» y «Página web · Entrevistas», compartidas como Lector, y desde el panel podrás subir videos a ellas y elegirlos.</p>
+          <button type="button" className="btn btn-primary btn-sm justify-self-start" disabled={connect.isPending || !data} onClick={() => connect.mutate()}><CloudUpload size={16} aria-hidden /> Conectar Google Drive</button>
+        </>
+      )}
+      {data && !data.keyConfigured && <p role="note" className="t-small font-semibold text-rojo">Falta la clave de Google en el servidor (variable GOOGLE_API_KEY). Sin ella no se pueden listar los videos de las carpetas.</p>}
+    </section>
   );
 }
 

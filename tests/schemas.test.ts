@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { awardInput, driveFileUrl, driveFolderId, driveFolderInput, driveUploadedInput, driveUploadInput, landInput, parseDriveKind, parseKind, postInput, pqrInput, settingsInput, signInput } from '../shared/schemas';
+import { awardInput, driveFileUrl, driveUploadedInput, driveUploadInput, landInput, parseDriveKind, parseKind, postInput, pqrInput, settingsInput, signInput } from '../shared/schemas';
 import { startPrice, toCartItem } from '../src/lib/cart-helpers';
 import { publicCache } from '../server/middleware/cache';
 import { validate } from '../server/middleware/validate';
@@ -129,28 +129,7 @@ describe('middleware', () => {
   });
 });
 
-describe('carpeta de Google Drive', () => {
-  const ID = '1AbCdEfGhIjKlMnOpQrStUvWxYz';
-  it('saca el ID de los enlaces de carpeta habituales o del ID pegado tal cual', () => {
-    expect(driveFolderId(`https://drive.google.com/drive/folders/${ID}?usp=sharing`)).toBe(ID);
-    expect(driveFolderId(`https://drive.google.com/drive/u/0/folders/${ID}`)).toBe(ID);
-    expect(driveFolderId(`https://drive.google.com/open?id=${ID}`)).toBe(ID);
-    expect(driveFolderId(`  ${ID}  `)).toBe(ID);
-  });
-  it('rechaza lo que no es una carpeta de Drive', () => {
-    expect(driveFolderId('https://www.youtube.com/watch?v=abc')).toBeNull();
-    expect(driveFolderId('https://evil.com/drive/folders/1AbCdEfGhIjKlMnOp')).toBeNull();
-    expect(driveFolderId('https://drive.google.com/drive/my-drive')).toBeNull();
-    expect(driveFolderId('carpeta')).toBeNull();
-  });
-  it('acepta una carpeta por tipo, vacía para quitarla, y rechaza enlaces inválidos', () => {
-    const url = `https://drive.google.com/drive/folders/${ID}`;
-    expect(driveFolderInput.safeParse({ video: '', entrevista: '' }).success).toBe(true);
-    expect(driveFolderInput.safeParse({ video: url, entrevista: '' }).success).toBe(true);
-    const bad = driveFolderInput.safeParse({ video: url, entrevista: 'https://google.com' });
-    expect(bad.success).toBe(false);
-    expect(bad.error?.issues[0].message).toContain('entrevistas');
-  });
+describe('Google Drive', () => {
   it('solo videos y entrevistas tienen carpeta de Drive', () => {
     expect(parseDriveKind('video')).toBe('video');
     expect(parseDriveKind('entrevista')).toBe('entrevista');

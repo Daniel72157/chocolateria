@@ -1,12 +1,13 @@
 import { Router, type Response } from 'express';
 import { validate } from '../../middleware/validate.js';
-import { driveFolderId, driveFolderInput, driveUploadedInput, driveUploadInput, parseDriveKind, type DriveKind } from '../../../shared/schemas.js';
+import { driveUploadedInput, driveUploadInput, parseDriveKind, type DriveKind } from '../../../shared/schemas.js';
 import type { DriveStatus, DriveVideo } from '../../../shared/types.js';
-import { FOLDER_COLUMN, getDriveRow, KIND_LABEL, saveDriveRow } from '../../lib/driveSettings.js';
+import { getDriveRow, KIND_LABEL, saveDriveRow } from '../../lib/driveSettings.js';
 import { accessToken, authUrl, googleConfigured, GoogleError, makePublic, revoke } from '../../lib/google.js';
 import { pickOrigin, signState } from '../../lib/oauthState.js';
 
-/** Google Drive en el panel. Dos carpetas (página Videos y Entrevistas) guardadas en admin_settings (sin lectura pública).
+/** Google Drive en el panel. Dos carpetas (página Videos y Entrevistas) que la página crea al conectar la cuenta de Google
+ *  y guarda en admin_settings (sin lectura pública).
  *  - Listar: Drive API con GOOGLE_API_KEY (las carpetas deben estar compartidas como «Cualquier persona con el enlace»).
  *  - Subir: con la cuenta de Google conectada en Ajustes (OAuth, GOOGLE_CLIENT_ID/SECRET). El panel recibe un token de acceso
  *    de 1 hora (permiso drive.file: solo lo que la página creó) y el navegador sube directo a Drive.
@@ -24,14 +25,6 @@ router.get('/folder', async (_req, res, next) => {
       keyConfigured: !!process.env.GOOGLE_API_KEY, oauthConfigured: googleConfigured(), connected: !!row.refreshToken, email: row.email,
     };
     res.json({ data });
-  } catch (e) { next(e); }
-});
-
-router.put('/folder', validate(driveFolderInput), async (req, res, next) => {
-  try {
-    const toId = (v: string) => (v ? driveFolderId(v) : null);
-    await saveDriveRow({ [FOLDER_COLUMN.video]: toId(req.body.video), [FOLDER_COLUMN.entrevista]: toId(req.body.entrevista) });
-    res.json({ data: { ok: true } });
   } catch (e) { next(e); }
 });
 
@@ -76,7 +69,7 @@ router.post('/upload', validate(driveUploadInput), async (req, res, next) => {
     const kind = req.body.kind as DriveKind;
     const row = await getDriveRow();
     const parent = row.folders[kind];
-    if (!parent) return fail(res, 409, 'drive_no_folder', `Primero configura en Ajustes la carpeta de Google Drive de ${KIND_LABEL[kind]}`);
+    if (!parent) return fail(res, 409, 'drive_no_folder', 'Primero conecta Google Drive en Ajustes');
     const token = await tokenOrFail(res, row.refreshToken);
     if (!token) return;
     res.json({ data: { accessToken: token, parent } });
@@ -105,7 +98,7 @@ router.get('/videos', async (req, res, next) => {
     if (!key) return fail(res, 503, 'drive_no_key', 'Falta la clave de Google (GOOGLE_API_KEY) en el servidor');
     const folder = (await getDriveRow()).folders[kind];
     const label = KIND_LABEL[kind];
-    if (!folder) return fail(res, 409, 'drive_no_folder', `Primero configura en Ajustes la carpeta de Google Drive de ${label}`);
+    if (!folder) return fail(res, 409, 'drive_no_folder', 'Primero conecta Google Drive en Ajustes');
     const qs = new URLSearchParams({
       q: `'${folder}' in parents and mimeType contains 'video/' and trashed = false`,
       fields: 'files(id,name,createdTime,videoMediaMetadata(durationMillis))',
