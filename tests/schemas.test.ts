@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { awardInput, driveFileUrl, driveFolderId, driveFolderInput, landInput, parseDriveKind, parseKind, postInput, pqrInput, settingsInput, signInput } from '../shared/schemas';
+import { awardInput, driveFileUrl, driveFolderId, driveFolderInput, driveUploadedInput, driveUploadInput, landInput, parseDriveKind, parseKind, postInput, pqrInput, settingsInput, signInput } from '../shared/schemas';
 import { startPrice, toCartItem } from '../src/lib/cart-helpers';
 import { publicCache } from '../server/middleware/cache';
 import { validate } from '../server/middleware/validate';
@@ -159,5 +159,23 @@ describe('carpeta de Google Drive', () => {
   });
   it('arma el enlace del archivo que guarda la publicación', () => {
     expect(driveFileUrl('abc123')).toBe('https://drive.google.com/file/d/abc123/view');
+  });
+});
+
+describe('subida de videos a Drive', () => {
+  const ok = { kind: 'video', name: 'receta.mp4', mimeType: 'video/mp4', size: 10_000_000 };
+  it('acepta un video de un tipo con carpeta', () => {
+    expect(driveUploadInput.safeParse(ok).success).toBe(true);
+    expect(driveUploadInput.safeParse({ ...ok, kind: 'entrevista', mimeType: 'video/quicktime' }).success).toBe(true);
+  });
+  it('rechaza lo que no es video, publicaciones y archivos enormes', () => {
+    expect(driveUploadInput.safeParse({ ...ok, mimeType: 'image/png' }).success).toBe(false);
+    expect(driveUploadInput.safeParse({ ...ok, kind: 'publicacion' }).success).toBe(false);
+    expect(driveUploadInput.safeParse({ ...ok, size: 6 * 1024 ** 3 }).success).toBe(false);
+    expect(driveUploadInput.safeParse({ ...ok, name: '  ' }).success).toBe(false);
+  });
+  it('solo acepta IDs de archivo de Drive', () => {
+    expect(driveUploadedInput.safeParse({ fileId: '1AbC_d-9xyzQ' }).success).toBe(true);
+    expect(driveUploadedInput.safeParse({ fileId: '../../etc' }).success).toBe(false);
   });
 });

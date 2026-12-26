@@ -35,7 +35,7 @@ Si faltan `SUPABASE_URL` o `SUPABASE_SERVICE_ROLE_KEY`, la API arranca en **modo
 
 ### Variables de entorno (`.env.example`)
 - Front (solo prefijo `VITE_`): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_SITE_URL` (para canonical/og y sitemap).
-- Back: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `IP_HASH_SALT` (hash de IP en comentarios), `ALLOWED_ORIGIN` (CORS, separado por comas), `GOOGLE_API_KEY` (opcional: clave de Google Cloud con la Drive API activada para el botón «Elegir de Drive»).
+- Back: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `IP_HASH_SALT` (hash de IP en comentarios), `ALLOWED_ORIGIN` (CORS, separado por comas), `GOOGLE_API_KEY` (opcional: clave de Google Cloud con la Drive API activada para el botón «Elegir de Drive»), `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` (opcionales: cliente OAuth «Aplicación web» para «Subir a Drive»; URI de redirección `<sitio>/api/drive/oauth/callback`).
 - Nunca poner la service role con prefijo `VITE_`.
 
 ---
@@ -187,7 +187,7 @@ Clases inexistentes (no usar): `crema-100`, `crema-50`, `caramelo-*`, `cacao-*`.
 - `pqr` (código `PQR-xxxxx`, tipos peticion/queja/reclamo/sugerencia/felicitacion, estados nuevo/en_proceso/resuelto).
 - `awards` (imagen miniatura + PDF opcional, orden manual).
 - `land_tiles` (Nuestra tierra, orden manual).
-- `admin_settings` (**una sola fila, id = 1**, sin lectura pública): `drive_folder_id` (videos de la tienda) y `drive_interviews_folder_id` (entrevistas), las carpetas de Google Drive del botón «Elegir de Drive». Va aparte de `store_settings` porque esa tabla es de lectura pública.
+- `admin_settings` (**una sola fila, id = 1**, sin lectura pública): `drive_folder_id` (videos de la tienda) y `drive_interviews_folder_id` (entrevistas), las carpetas de Google Drive; `google_refresh_token` y `google_email`, la cuenta de Google conectada para subir (secreto). Va aparte de `store_settings` porque esa tabla es de lectura pública.
 - RLS activado en todo; lectura pública solo de lo visible. orders, order_items, post_reactions y pqr: solo backend.
 - Storage, buckets públicos: `products`, `posts`, `catalogs`, `land` (5 MB, imágenes), `awards` (15 MB, admite PDF) y `videos` (50 MB, MP4/WebM/MOV; videos de entrevistas subidos como archivo).
 
@@ -210,6 +210,7 @@ Panel (`/api/admin/*`, header `Authorization: Bearer <token Supabase>`; `require
 - `products`: GET lista (filtros catalog/category/status/q, 20/página), GET/:id, POST, PUT/:id, PATCH/:id (activo/disponible/destacado), PUT/:id/images, POST/:id/duplicate, DELETE/:id
 - `categories`, `posts`, `awards` (+ `PUT /order`), `land` (+ `PUT /order`), `comments` (PATCH status), `pqr` (PATCH status), `orders` (GET, GET/:id, PATCH status)
 - `drive`: `GET|PUT /folder` (carpetas de Drive de videos y entrevistas en `admin_settings`) y `GET /videos?kind=video|entrevista` (lista los videos de la carpeta de ese tipo con la Drive API y `GOOGLE_API_KEY`; la carpeta debe estar compartida como «Cualquier persona con el enlace»)
+- `drive` (subida): `POST /oauth/start` (URL de Google con `state` firmado, `server/lib/oauthState.ts`), `DELETE /oauth`, `POST /upload` (abre una subida reanudable y devuelve su URL: el navegador sube directo a Google, `src/lib/driveUpload.ts`) y `POST /uploaded` (comparte el archivo como Lector). El regreso de Google es público: `GET /api/drive/oauth/callback` (`server/routes/driveOauth.routes.ts`), que guarda el token y crea las carpetas «Página web · Videos/Entrevistas» si la página no puede escribir en las configuradas (permiso `drive.file`: solo escribe en lo que ella creó). Cliente de Google en `server/lib/google.ts`; fila de `admin_settings` en `server/lib/driveSettings.ts`
 - `uploads`: `POST /sign` (URL firmada; el navegador sube directo a Storage) y `DELETE /`
 
 Middlewares: `helmet`, CORS por `ALLOWED_ORIGIN`, JSON máx. 200 kb, `publicLimiter` 120 req/min, `writeLimiter` 10 cada 10 min (pedidos, comentarios, PQR), `publicCache` (GET públicos `s-maxage=60, stale-while-revalidate=300`; admin `no-store`). Validación con `validate(schema)` de zod. Honeypot `website` (debe llegar vacío) en pedidos, comentarios y PQR.
@@ -254,7 +255,7 @@ Middlewares: `helmet`, CORS por `ALLOWED_ORIGIN`, JSON máx. 200 kb, `publicLimi
 | Nueva etiqueta de producto | `TAG_LABEL` en `src/lib/format.ts` (y tono en `ProductCard`/`ProductDetail` si no es dorado) |
 | Nueva plataforma de video en el blog | `toEmbed` en `src/lib/video.ts` + prueba en `tests/video.test.ts` |
 | Nuevo tipo de publicación (como `video`) | `POST_KINDS` en `shared/schemas.ts` (+ refinamientos de `postInput`), constraint `posts_kind_check` en `schema.sql`, `KIND_UI` en `pages/admin/postKinds.ts`, rutas en `App.tsx`, `LINKS` del panel, página pública y enlace de vuelta en `PostDetail.tsx` |
-| Video de entrevista o de la página Videos (enlace, Google Drive o archivo) | `VideoField` en `src/pages/admin/PostForm.tsx`. Con Drive: `DrivePicker.tsx` lista la carpeta (`server/routes/admin/drive.admin.ts`) y se guarda `video_url` = `driveFileUrl(id)`; las dos carpetas (Videos y Entrevistas) se configuran en Panel → Ajustes (`DriveFolder` en `Settings.tsx`). Con archivo: `video_url` = URL pública y `video_path` = ruta en `videos`; `posts.admin.ts` borra el archivo anterior al reemplazarlo o al eliminar la entrevista. Reproducción: `components/forum/VideoEmbed.tsx` (`<video>` para .mp4/.webm/.mov, iframe para plataformas) |
+| Video de entrevista o de la página Videos (enlace, Google Drive o archivo) | `VideoField` en `src/pages/admin/PostForm.tsx`. Con Drive: «Subir a Drive» (si hay cuenta conectada en Ajustes) o `DrivePicker.tsx`, que lista la carpeta (`server/routes/admin/drive.admin.ts`) y se guarda `video_url` = `driveFileUrl(id)`; las dos carpetas (Videos y Entrevistas) se configuran en Panel → Ajustes (`DriveFolder` en `Settings.tsx`). Con archivo: `video_url` = URL pública y `video_path` = ruta en `videos`; `posts.admin.ts` borra el archivo anterior al reemplazarlo o al eliminar la entrevista. Reproducción: `components/forum/VideoEmbed.tsx` (`<video>` para .mp4/.webm/.mov, iframe para plataformas) |
 | Subir el límite de tamaño de video | `file_size_limit` del bucket `videos` en Supabase **y** `MAX_VIDEO_MB` en `shared/schemas.ts` (el plan gratuito de Supabase no pasa de 50 MB por archivo) |
 | Formato del mensaje de WhatsApp del pedido | `server/lib/whatsapp.ts` + `tests/orders.test.ts` |
 | Reglas de precio/domicilio | `server/lib/orders.ts` (backend) **y** `deliveryFeeFor` en `src/lib/cart-helpers.ts` (lo usan `Checkout.tsx` y `Comanda.tsx`), con pruebas en `tests/orders.test.ts` y `tests/cart-helpers.test.ts` |
@@ -279,8 +280,8 @@ Middlewares: `helmet`, CORS por `ALLOWED_ORIGIN`, JSON máx. 200 kb, `publicLimi
 
 ## 9. Pruebas y calidad
 
-- `tests/format.test.ts`, `tests/video.test.ts`, `tests/orders.test.ts` (priceOrder + mensaje WhatsApp), `tests/schemas.test.ts`, `tests/cart-helpers.test.ts` (domicilio).
-- La cobertura solo mide (`vite.config.ts`): `src/lib/format.ts`, `video.ts`, `cart-helpers.ts`, `server/lib/money.ts`, `orders.ts`, `whatsapp.ts`, `server/middleware/cache.ts`, `validate.ts`, `shared/schemas.ts`. Las mismas exclusiones están en `sonar.yml` (`sonar.coverage.exclusions`). Si se agrega lógica pura nueva, conviene sumarla a ambas listas con su prueba.
+- `tests/format.test.ts`, `tests/video.test.ts`, `tests/oauthState.test.ts`, `tests/orders.test.ts` (priceOrder + mensaje WhatsApp), `tests/schemas.test.ts`, `tests/cart-helpers.test.ts` (domicilio).
+- La cobertura solo mide (`vite.config.ts`): `src/lib/format.ts`, `video.ts`, `cart-helpers.ts`, `server/lib/money.ts`, `orders.ts`, `whatsapp.ts`, `server/middleware/cache.ts`, `validate.ts`, `server/lib/oauthState.ts`, `shared/schemas.ts`. Las mismas exclusiones están en `sonar.yml` (`sonar.coverage.exclusions`). Si se agrega lógica pura nueva, conviene sumarla a ambas listas con su prueba.
 - El quality gate de Sonar debe pasar (`qualitygate.wait=true`): evitar regex con riesgo de backtracking, promesas flotantes, `any` innecesario nuevo.
 
 ---

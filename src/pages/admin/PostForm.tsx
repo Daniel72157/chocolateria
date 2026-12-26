@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Film, FolderOpen, Loader2, Trash2, Upload } from 'lucide-react';
+import { CloudUpload, Film, FolderOpen, Loader2, Trash2, Upload } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { useAdminGet, useAdminMutation, json } from '../../hooks/useAdmin';
@@ -8,6 +9,8 @@ import { KIND_UI } from './postKinds';
 import { uploadVideo } from '../../lib/upload';
 import { checkVideo, driveFileId } from '../../lib/video';
 import DrivePicker from './DrivePicker';
+import { checkDriveVideo, uploadToDrive } from '../../lib/driveUpload';
+import type { DriveStatus } from '../../../shared/types';
 import ImageList, { type Img } from '../../components/ui/ImageList';
 import ImageGallery from '../../components/forum/ImageGallery';
 import Linkified from '../../components/forum/Linkified';
@@ -33,6 +36,28 @@ function VideoField({ kind, value, onChange, folder, savedPath, onBusy, required
   const [picker, setPicker] = useState(false);
   const driveKind = parseDriveKind(kind);
   const driveId = value.source === 'drive' ? driveFileId(value.url) : null;
+  const qc = useQueryClient();
+  const driveInput = useRef<HTMLInputElement>(null);
+  const [driveProgress, setDriveProgress] = useState<number | null>(null);
+  const { data: drive } = useAdminGet<DriveStatus>(['drive-folder'], '/admin/drive/folder', !!driveKind);
+  const toDrive = async (file: File | undefined) => {
+    if (!file || !driveKind) return;
+    const err = checkDriveVideo(file);
+    if (err) return toast.error(err);
+    setDriveProgress(0); onBusy(true);
+    try {
+      const up = await uploadToDrive(driveKind, file, setDriveProgress);
+      onChange({ source: 'drive', url: driveFileUrl(up.id), path: null, name: up.name });
+      void qc.invalidateQueries({ queryKey: ['admin', 'drive-videos', driveKind] });
+      toast.ok('Video subido a Drive. Drive tarda unos minutos en prepararlo; recuerda guardar los cambios.');
+    } catch (e) {
+      toast.error(e instanceof Error && e.message ? e.message : 'No se pudo subir el video a Drive');
+    } finally {
+      setDriveProgress(null); onBusy(false);
+      if (driveInput.current) driveInput.current.value = '';
+    }
+  };
+  const canUpload = !!drive?.connected;
   const discard = (path: string | null) => {
     if (path && path !== savedPath) api('/admin/uploads', json('DELETE', { bucket: 'videos', path })).catch(() => undefined);
   };
@@ -75,17 +100,36 @@ function VideoField({ kind, value, onChange, folder, savedPath, onBusy, required
         </>
       ) : value.source === 'drive' && driveKind ? (
         <>
-          {driveId ? (
+          <input ref={driveInput} type="file" accept="video/*" className="sr-only" id="pvd" onChange={(e) => void toDrive(e.target.files?.[0])} />
+          {driveProgress !== null ? (
+            <div role="status" className="grid gap-2 bg-crema p-4">
+              <p className="flex items-center gap-3 font-semibold"><Loader2 className="animate-spin" size={20} aria-hidden /> Subiendo a Google Drive… {Math.round(driveProgress * 100)} %</p>
+              <div className="h-2 overflow-hidden rounded-full bg-arena"><div className="h-full bg-bosque transition-[width]" style={{ width: `${driveProgress * 100}%` }} /></div>
+              <p className="t-small text-tierra">No cierres esta página hasta que termine.</p>
+            </div>
+          ) : driveId ? (
             <div className="flex flex-wrap items-center gap-3 bg-crema p-4">
               <Film size={20} aria-hidden /><span className="min-w-0 flex-1 truncate font-semibold">{value.name ?? 'Video de Google Drive'}</span>
               <button type="button" className="btn btn-soft btn-sm" onClick={() => setPicker(true)}><FolderOpen size={16} aria-hidden /> Cambiar</button>
+              {canUpload && <label htmlFor="pvd" className="btn btn-soft btn-sm cursor-pointer"><CloudUpload size={16} aria-hidden /> Subir otro</label>}
               <button type="button" className="btn btn-light btn-sm" onClick={() => onChange({ source: 'drive', url: '', path: null })}><Trash2 size={16} aria-hidden /> Quitar</button>
             </div>
           ) : (
-            <button type="button" onClick={() => setPicker(true)} className="flex w-full flex-col items-center gap-2 border-2 border-dashed border-tierra/40 bg-crema p-6 text-center hover:bg-arena">
-              <FolderOpen size={28} aria-hidden /><span className="font-semibold">Elegir de Drive</span>
-              <span className="t-small text-tierra">Muestra los videos de la carpeta de Google Drive de {driveKind === 'video' ? 'videos' : 'entrevistas'} configurada en Ajustes.</span>
-            </button>
+            <>
+              <div className={`grid gap-3 ${canUpload ? 'sm:grid-cols-2' : ''}`}>
+                <button type="button" onClick={() => setPicker(true)} className="flex w-full flex-col items-center gap-2 border-2 border-dashed border-tierra/40 bg-crema p-6 text-center hover:bg-arena">
+                  <FolderOpen size={28} aria-hidden /><span className="font-semibold">Elegir de Drive</span>
+                  <span className="t-small text-tierra">Un video que ya está en la carpeta de {driveKind === 'video' ? 'videos' : 'entrevistas'}.</span>
+                </button>
+                {canUpload && (
+                  <label htmlFor="pvd" className="flex cursor-pointer flex-col items-center gap-2 border-2 border-dashed border-tierra/40 bg-crema p-6 text-center hover:bg-arena">
+                    <CloudUpload size={28} aria-hidden /><span className="font-semibold">Subir a Drive</span>
+                    <span className="t-small text-tierra">Desde tu equipo a la carpeta de {driveKind === 'video' ? 'videos' : 'entrevistas'}.</span>
+                  </label>
+                )}
+              </div>
+              {drive && !canUpload && <p className="t-small mt-2 text-tierra">Para subir videos a Drive desde aquí, conecta Google Drive en <Link to="/admin/ajustes" className="underline">Ajustes</Link>.</p>}
+            </>
           )}
           <DrivePicker kind={driveKind} open={picker} onClose={() => setPicker(false)} selectedId={driveId}
             onPick={(v) => { onChange({ source: 'drive', url: driveFileUrl(v.id), path: null, name: v.name }); setPicker(false); }} />

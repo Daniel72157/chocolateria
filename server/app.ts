@@ -16,6 +16,7 @@ import awards from './routes/awards.routes.js';
 import land from './routes/land.routes.js';
 import sitemap from './routes/sitemap.routes.js';
 import admin from './routes/admin/index.js';
+import driveOauth from './routes/driveOauth.routes.js';
 import demo from './demo/router.js';
 
 const app = express();
@@ -39,6 +40,7 @@ if (isDemo) {
   app.use('/api/land', land);
   app.use('/api/orders', writeLimiter, orders);
   app.use('/api/pqr', pqr);
+  app.use('/api/drive', driveOauth); // regreso de Google al conectar Drive (protegido por state firmado)
   app.use('/api/admin', requireAdmin, admin);
 }
 

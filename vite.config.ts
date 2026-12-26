@@ -13,7 +13,7 @@ export default defineConfig({
       include: [
         'src/lib/format.ts', 'src/lib/video.ts', 'src/lib/cart-helpers.ts',
         'server/lib/money.ts', 'server/lib/orders.ts', 'server/lib/whatsapp.ts',
-        'server/middleware/cache.ts', 'server/middleware/validate.ts', 'shared/schemas.ts',
+        'server/middleware/cache.ts', 'server/middleware/validate.ts', 'server/lib/oauthState.ts', 'shared/schemas.ts',
       ],
     },
   },

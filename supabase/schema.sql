@@ -455,3 +455,12 @@ create table if not exists admin_settings (
 alter table admin_settings add column if not exists drive_interviews_folder_id text;
 alter table admin_settings enable row level security;
 insert into admin_settings (id) values (1) on conflict (id) do nothing;
+
+-- =========================================
+-- Subir videos a Google Drive desde el panel: cuenta de Google conectada en Ajustes.
+-- google_refresh_token es secreto: la tabla no tiene políticas, así que solo el backend (service_role) la lee.
+-- Se puede ejecutar varias veces sin problema.
+-- =========================================
+alter table admin_settings add column if not exists google_refresh_token text;
+alter table admin_settings add column if not exists google_email text;
+notify pgrst, 'reload schema';

@@ -69,5 +69,5 @@ jobs:
             -Dsonar.projectKey=${{ env.SONAR_PROJECT_KEY }}
             -Dsonar.exclusions=.github/**,tests/**,**/node_modules/**,dist/**,public/**,supabase/**,coverage/**
             -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
-            -Dsonar.coverage.exclusions=src/pages/**,src/components/**,src/hooks/**,src/store/**,src/App.tsx,src/main.tsx,src/lib/api.ts,src/lib/supabase.ts,src/lib/upload.ts,src/lib/visitor.ts,server/routes/**,server/app.ts,server/dev.ts,server/demo/**,server/lib/supabase.ts,server/middleware/requireAdmin.ts,server/middleware/errorHandler.ts,server/middleware/rateLimit.ts,api/**,scripts/**,shared/seed.ts,shared/land.ts,shared/types.ts,*.config.ts
+            -Dsonar.coverage.exclusions=src/pages/**,src/components/**,src/hooks/**,src/store/**,src/App.tsx,src/main.tsx,src/lib/api.ts,src/lib/supabase.ts,src/lib/upload.ts,src/lib/driveUpload.ts,src/lib/visitor.ts,server/routes/**,server/app.ts,server/dev.ts,server/demo/**,server/lib/supabase.ts,server/lib/google.ts,server/lib/driveSettings.ts,server/middleware/requireAdmin.ts,server/middleware/errorHandler.ts,server/middleware/rateLimit.ts,api/**,scripts/**,shared/seed.ts,shared/land.ts,shared/types.ts,*.config.ts
             -Dsonar.qualitygate.wait=true

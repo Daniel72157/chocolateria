@@ -285,3 +285,12 @@ export const parseDriveKind = (v: unknown): DriveKind | null => ((DRIVE_KINDS as
 const folderField = (label: string) => z.string().trim().max(300).refine((v) => v === '' || driveFolderId(v) !== null, `Carpeta de ${label}: pega el enlace de una carpeta de Google Drive`);
 /** Vacío = quitar la carpeta. */
 export const driveFolderInput = z.object({ video: folderField('videos'), entrevista: folderField('entrevistas') });
+/** Tamaño máximo de un video subido a Drive desde el panel (Drive admite mucho más; esto evita subidas eternas). */
+export const MAX_DRIVE_VIDEO_GB = 5;
+export const driveUploadInput = z.object({
+  kind: z.enum(DRIVE_KINDS),
+  name: z.string().trim().min(1).max(300),
+  mimeType: z.string().max(100).refine((t) => t.startsWith('video/'), 'Elige un archivo de video'),
+  size: z.number().int().positive().max(MAX_DRIVE_VIDEO_GB * 1024 ** 3, `El video pesa más de ${MAX_DRIVE_VIDEO_GB} GB`),
+});
+export const driveUploadedInput = z.object({ fileId: z.string().refine(isDriveId, 'Archivo inválido') });

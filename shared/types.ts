@@ -169,3 +169,13 @@ export type DriveVideo = {
   thumbnail: string;
   durationMs: number | null;
 };
+
+/** Estado de Google Drive en el panel (GET /api/admin/drive/folder). */
+export type DriveStatus = {
+  video: string;
+  entrevista: string;
+  keyConfigured: boolean;
+  oauthConfigured: boolean;
+  connected: boolean;
+  email: string | null;
+};
