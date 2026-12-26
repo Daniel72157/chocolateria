@@ -80,20 +80,3 @@ export async function ensureFolder(token: string, currentId: string | null, name
   await makePublic(token, id);
   return id;
 }
-
-/** Abre una subida reanudable en Drive y devuelve su URL: el navegador sube el archivo directo a Google
- *  (no pasa por Vercel, que corta a los 4,5 MB). `origin` habilita CORS para el navegador de ese sitio. */
-export async function startUpload(token: string, f: { name: string; mimeType: string; size: number; parent: string; origin: string }): Promise<string> {
-  const r = await check(await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true&fields=id,name', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`, 'Content-Type': 'application/json; charset=UTF-8',
-      'X-Upload-Content-Type': f.mimeType, 'X-Upload-Content-Length': String(f.size), Origin: f.origin,
-    },
-    body: JSON.stringify({ name: f.name, parents: [f.parent] }),
-    signal: AbortSignal.timeout(TIMEOUT),
-  }), 'subida');
-  const url = r.headers.get('location');
-  if (!url) throw new GoogleError(502, 'Drive no devolvió la URL de subida');
-  return url;
-}

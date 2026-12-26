@@ -3,13 +3,14 @@ import { validate } from '../../middleware/validate.js';
 import { driveFolderId, driveFolderInput, driveUploadedInput, driveUploadInput, parseDriveKind, type DriveKind } from '../../../shared/schemas.js';
 import type { DriveStatus, DriveVideo } from '../../../shared/types.js';
 import { FOLDER_COLUMN, getDriveRow, KIND_LABEL, saveDriveRow } from '../../lib/driveSettings.js';
-import { accessToken, authUrl, googleConfigured, GoogleError, makePublic, revoke, startUpload } from '../../lib/google.js';
+import { accessToken, authUrl, googleConfigured, GoogleError, makePublic, revoke } from '../../lib/google.js';
 import { pickOrigin, signState } from '../../lib/oauthState.js';
 
 /** Google Drive en el panel. Dos carpetas (página Videos y Entrevistas) guardadas en admin_settings (sin lectura pública).
  *  - Listar: Drive API con GOOGLE_API_KEY (las carpetas deben estar compartidas como «Cualquier persona con el enlace»).
- *  - Subir: con la cuenta de Google conectada en Ajustes (OAuth, GOOGLE_CLIENT_ID/SECRET); el navegador sube directo a Drive.
- *  Ninguna clave ni token sale del servidor. */
+ *  - Subir: con la cuenta de Google conectada en Ajustes (OAuth, GOOGLE_CLIENT_ID/SECRET). El panel recibe un token de acceso
+ *    de 1 hora (permiso drive.file: solo lo que la página creó) y el navegador sube directo a Drive.
+ *  La clave de API, el secreto y el refresh token nunca salen del servidor. */
 const router = Router();
 const folderUrl = (id: string | null) => (id ? `https://drive.google.com/drive/folders/${id}` : '');
 const fail = (res: Response, status: number, code: string, message: string) => res.status(status).json({ error: { code, message } });
@@ -68,27 +69,17 @@ async function tokenOrFail(res: Response, refreshToken: string | null): Promise<
   }
 }
 
-/** Abre la subida de un video a la carpeta de su tipo y devuelve la URL a la que el navegador sube el archivo. */
+/** Permiso para subir un video a la carpeta de su tipo: devuelve un token de acceso de 1 hora y la carpeta.
+ *  El navegador abre la subida reanudable con él (así Google habilita CORS para el origen real del panel). */
 router.post('/upload', validate(driveUploadInput), async (req, res, next) => {
   try {
     const kind = req.body.kind as DriveKind;
     const row = await getDriveRow();
     const parent = row.folders[kind];
     if (!parent) return fail(res, 409, 'drive_no_folder', `Primero configura en Ajustes la carpeta de Google Drive de ${KIND_LABEL[kind]}`);
-    const origin = pickOrigin(req.get('origin'), process.env.ALLOWED_ORIGIN);
-    if (!origin) return fail(res, 400, 'no_origin', 'No se pudo saber la dirección del sitio (revisa ALLOWED_ORIGIN)');
     const token = await tokenOrFail(res, row.refreshToken);
     if (!token) return;
-    try {
-      const uploadUrl = await startUpload(token, { name: req.body.name, mimeType: req.body.mimeType, size: req.body.size, parent, origin });
-      res.json({ data: { uploadUrl } });
-    } catch (e) {
-      if (e instanceof GoogleError && (e.status === 403 || e.status === 404)) {
-        console.error(e.message);
-        return fail(res, 409, 'drive_folder_not_writable', `La página no puede subir a la carpeta de ${KIND_LABEL[kind]}: solo puede subir a las carpetas que crea al conectar Google Drive. Vuelve a conectar Google Drive en Ajustes.`);
-      }
-      throw e;
-    }
+    res.json({ data: { accessToken: token, parent } });
   } catch (e) { next(e); }
 });
 
