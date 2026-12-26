@@ -21,7 +21,7 @@ function Feed({ kind }: { kind: 'publicacion' | 'entrevista' }) {
   const interview = kind === 'entrevista';
   return (
     <section aria-label={interview ? 'Entrevistas' : 'Publicaciones'} className="wrap pb-24">
-      <div className="mx-auto grid max-w-[680px] gap-6">
+      <div className={`mx-auto grid gap-6 ${interview ? 'max-w-[960px]' : 'max-w-[680px]'}`}>
         {isLoading && [0, 1].map((i) => <Skeleton key={i} className="h-72" />)}
         {posts.map((p) => <Reveal key={p.id}><PostCard post={p} /></Reveal>)}
         {!isLoading && posts.length === 0 && (interview ? (

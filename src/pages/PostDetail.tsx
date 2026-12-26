@@ -14,7 +14,7 @@ export default function PostDetail() {
     : post?.kind === 'video' ? { to: '/videos', label: 'Volver a los videos' } : { to: '/blog', label: 'Volver al blog' };
   return (
     <div className="wrap py-10 md:py-16">
-      <div className="mx-auto max-w-[680px]">
+      <div className={`mx-auto ${post?.video_url ? 'max-w-[960px]' : 'max-w-[680px]'}`}>
         <Link to={back.to} className="mb-5 inline-block font-semibold underline">← {back.label}</Link>
         {isLoading || !post ? <Skeleton className="h-80" /> : (
           <>

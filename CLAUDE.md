@@ -103,7 +103,7 @@ Alias `@/` → `src/` existe pero el código usa rutas relativas; sigue usando r
 | `/pqr` | `pages/Pqr.tsx` | Formulario PQR → radicado `PQR-xxxxx` |
 | `/blog`, `/blog?tab=entrevistas` | `pages/Community.tsx` | Feed infinito de publicaciones o entrevistas |
 | `/blog/:id` | `pages/PostDetail.tsx` | Publicación, entrevista o video + comentarios |
-| `/videos` | `pages/Videos.tsx` | Videos de la tienda en cuadrícula (posts con `kind = 'video'`) |
+| `/videos` | `pages/Videos.tsx` | Videos de la tienda: una columna de publicaciones completas (`PostCard`, 960 px; entrevistas y detalle con video también a 960 px) |
 | `/carrito` | `pages/Cart.tsx` | Carrito agrupado por catálogo |
 | `/pedido` | `pages/Checkout.tsx` | Formulario → POST /api/orders → abre WhatsApp |
 | `/pedido/confirmado/:code` | `pages/OrderConfirmed.tsx` | Confirmación (reabre WhatsApp desde sessionStorage) |
