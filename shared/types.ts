@@ -1,4 +1,4 @@
-import type { CatalogSlug } from './schemas.js';
+import type { CatalogSlug, PostKind } from './schemas.js';
 
 export type { CatalogSlug };
 export type OrderStatus = 'nuevo' | 'confirmado' | 'en_preparacion' | 'entregado' | 'cancelado';
@@ -47,7 +47,7 @@ export type ProductPage = { items: Product[]; page: number; total: number; pageS
 export type PostMedia = { url: string; width: number | null; height: number | null; sort_order: number };
 export type Post = {
   id: string;
-  kind?: 'publicacion' | 'entrevista';
+  kind?: PostKind;
   title?: string | null;
   video_url?: string | null;
   video_path?: string | null;
@@ -159,4 +159,13 @@ export type LandTile = {
   height: number | null;
   is_published?: boolean;
   sort_order?: number;
+};
+
+/** Video de la carpeta de Google Drive configurada en Ajustes (GET /api/admin/drive/videos). */
+export type DriveVideo = {
+  id: string;
+  name: string;
+  createdTime: string;
+  thumbnail: string;
+  durationMs: number | null;
 };

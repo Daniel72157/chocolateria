@@ -433,3 +433,25 @@ alter table posts add column if not exists video_path text;
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values
   ('videos', 'videos', true, 52428800, array['video/mp4','video/webm','video/quicktime'])
 on conflict (id) do update set file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+-- =========================================
+-- Videos de la tienda (página /videos): otro tipo de publicación en la tabla posts (kind = 'video').
+-- Usan el mismo bucket `videos` que las entrevistas. Se puede ejecutar varias veces sin problema.
+-- =========================================
+alter table posts drop constraint if exists posts_kind_check;
+alter table posts add constraint posts_kind_check check (kind in ('publicacion','entrevista','video'));
+
+-- =========================================
+-- Carpetas de Google Drive con los videos (botón «Elegir de Drive» del panel):
+-- drive_folder_id = videos de la tienda, drive_interviews_folder_id = entrevistas.
+-- Ajustes privados del panel: RLS activado y sin políticas, así que solo el backend (service_role) la lee.
+-- La clave de Google va en la variable de entorno GOOGLE_API_KEY, no aquí. Se puede ejecutar varias veces sin problema.
+-- =========================================
+create table if not exists admin_settings (
+  id int primary key default 1 check (id = 1),
+  drive_folder_id text,
+  updated_at timestamptz not null default now()
+);
+alter table admin_settings add column if not exists drive_interviews_folder_id text;
+alter table admin_settings enable row level security;
+insert into admin_settings (id) values (1) on conflict (id) do nothing;

@@ -2,8 +2,9 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { api } from '../lib/api';
 import { getVisitorId } from '../lib/visitor';
 import type { Award, Post, PostDetail, PostFeed, ReactionType } from '../../shared/types';
+import type { PostKind } from '../../shared/schemas';
 
-export const usePostFeed = (kind: 'publicacion' | 'entrevista' = 'publicacion', enabled = true) =>
+export const usePostFeed = (kind: PostKind = 'publicacion', enabled = true) =>
   useInfiniteQuery({
     queryKey: kind === 'publicacion' ? ['posts'] : ['posts', kind],
     enabled,

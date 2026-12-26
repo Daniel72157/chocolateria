@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { awardInput, landInput, postInput, pqrInput, settingsInput, signInput } from '../shared/schemas';
+import { awardInput, driveFileUrl, driveFolderId, driveFolderInput, landInput, parseDriveKind, parseKind, postInput, pqrInput, settingsInput, signInput } from '../shared/schemas';
 import { startPrice, toCartItem } from '../src/lib/cart-helpers';
 import { publicCache } from '../server/middleware/cache';
 import { validate } from '../server/middleware/validate';
@@ -15,6 +15,18 @@ describe('postInput', () => {
   });
   it('una entrevista exige título', () => {
     expect(postInput.safeParse({ kind: 'entrevista', body: 'texto' }).success).toBe(false);
+  });
+  it('un video de la tienda exige título y video', () => {
+    const subido = 'https://abc.supabase.co/storage/v1/object/public/videos/tmp/1.mp4';
+    expect(postInput.safeParse({ kind: 'video', title: 'La tienda', videoUrl: subido, videoPath: 'tmp/1.mp4' }).success).toBe(true);
+    expect(postInput.safeParse({ kind: 'video', title: 'La tienda', body: 'sin video' }).success).toBe(false);
+    expect(postInput.safeParse({ kind: 'video', videoUrl: subido }).success).toBe(false);
+  });
+  it('parseKind solo acepta tipos conocidos', () => {
+    expect(parseKind('video')).toBe('video');
+    expect(parseKind('entrevista')).toBe('entrevista');
+    expect(parseKind('otra-cosa')).toBe('publicacion');
+    expect(parseKind(undefined)).toBe('publicacion');
   });
   it('rechaza enlaces de video inválidos', () => {
     expect(postInput.safeParse({ kind: 'entrevista', title: 'Radio', videoUrl: 'no-es-url' }).success).toBe(false);
@@ -114,5 +126,38 @@ describe('middleware', () => {
     mw(req, res, () => { next = true; });
     expect(next).toBe(true);
     expect(req.body.isPublished).toBe(true);
+  });
+});
+
+describe('carpeta de Google Drive', () => {
+  const ID = '1AbCdEfGhIjKlMnOpQrStUvWxYz';
+  it('saca el ID de los enlaces de carpeta habituales o del ID pegado tal cual', () => {
+    expect(driveFolderId(`https://drive.google.com/drive/folders/${ID}?usp=sharing`)).toBe(ID);
+    expect(driveFolderId(`https://drive.google.com/drive/u/0/folders/${ID}`)).toBe(ID);
+    expect(driveFolderId(`https://drive.google.com/open?id=${ID}`)).toBe(ID);
+    expect(driveFolderId(`  ${ID}  `)).toBe(ID);
+  });
+  it('rechaza lo que no es una carpeta de Drive', () => {
+    expect(driveFolderId('https://www.youtube.com/watch?v=abc')).toBeNull();
+    expect(driveFolderId('https://evil.com/drive/folders/1AbCdEfGhIjKlMnOp')).toBeNull();
+    expect(driveFolderId('https://drive.google.com/drive/my-drive')).toBeNull();
+    expect(driveFolderId('carpeta')).toBeNull();
+  });
+  it('acepta una carpeta por tipo, vacía para quitarla, y rechaza enlaces inválidos', () => {
+    const url = `https://drive.google.com/drive/folders/${ID}`;
+    expect(driveFolderInput.safeParse({ video: '', entrevista: '' }).success).toBe(true);
+    expect(driveFolderInput.safeParse({ video: url, entrevista: '' }).success).toBe(true);
+    const bad = driveFolderInput.safeParse({ video: url, entrevista: 'https://google.com' });
+    expect(bad.success).toBe(false);
+    expect(bad.error?.issues[0].message).toContain('entrevistas');
+  });
+  it('solo videos y entrevistas tienen carpeta de Drive', () => {
+    expect(parseDriveKind('video')).toBe('video');
+    expect(parseDriveKind('entrevista')).toBe('entrevista');
+    expect(parseDriveKind('publicacion')).toBeNull();
+    expect(parseDriveKind(undefined)).toBeNull();
+  });
+  it('arma el enlace del archivo que guarda la publicación', () => {
+    expect(driveFileUrl('abc123')).toBe('https://drive.google.com/file/d/abc123/view');
   });
 });

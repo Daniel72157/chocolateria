@@ -13,6 +13,7 @@ import Community from './pages/Community';
 import Recognitions from './pages/Recognitions';
 import Pqr from './pages/Pqr';
 import PostDetail from './pages/PostDetail';
+import Videos from './pages/Videos';
 import Cart from './pages/Cart';
 import Checkout from './pages/Checkout';
 import OrderConfirmed from './pages/OrderConfirmed';
@@ -54,6 +55,7 @@ export default function App() {
               <Route path="pqr" element={<Pqr />} />
               <Route path="blog" element={<Community />} />
               <Route path="blog/:id" element={<PostDetail />} />
+              <Route path="videos" element={<Videos />} />
               <Route path="carrito" element={<Cart />} />
               <Route path="pedido" element={<Checkout />} />
               <Route path="pedido/confirmado/:code" element={<OrderConfirmed />} />
@@ -75,6 +77,9 @@ export default function App() {
               <Route path="entrevistas" element={<Posts key="entrevista" kind="entrevista" />} />
               <Route path="entrevistas/nueva" element={<PostForm key="entrevista-nueva" kind="entrevista" />} />
               <Route path="entrevistas/:id" element={<PostForm kind="entrevista" />} />
+              <Route path="videos" element={<Posts key="video" kind="video" />} />
+              <Route path="videos/nuevo" element={<PostForm key="video-nuevo" kind="video" />} />
+              <Route path="videos/:id" element={<PostForm kind="video" />} />
               <Route path="tierra" element={<AdminLand />} />
               <Route path="tierra/nueva" element={<LandForm key="nueva" />} />
               <Route path="tierra/:id" element={<LandForm />} />

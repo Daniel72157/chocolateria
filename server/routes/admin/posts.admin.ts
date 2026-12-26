@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { supabase } from '../../lib/supabase.js';
 import { validate } from '../../middleware/validate.js';
-import { postInput, type PostInput } from '../../../shared/schemas.js';
+import { parseKind, postInput, type PostInput } from '../../../shared/schemas.js';
 
 const router = Router();
 const SELECT = 'id, kind, title, video_url, video_path, body, is_published, is_pinned, allow_comments, created_at, post_media(url, path, width, height, sort_order)';
@@ -18,7 +18,7 @@ async function saveMedia(postId: string, p: PostInput) {
   if (stale.length) await supabase.storage.from('posts').remove(stale);
 }
 
-/** Borra del bucket `videos` el archivo que la entrevista tenía antes, si ya no lo usa. */
+/** Borra del bucket `videos` el archivo que la publicación tenía antes, si ya no lo usa. */
 async function dropOldVideo(oldPath: string | null | undefined, newPath: string | null) {
   if (oldPath && oldPath !== newPath && !oldPath.startsWith('seed/')) await supabase.storage.from('videos').remove([oldPath]);
 }
@@ -32,7 +32,7 @@ const row = (p: PostInput) => ({
 
 router.get('/', async (req, res, next) => {
   try {
-    const kind = req.query.kind === 'entrevista' ? 'entrevista' : 'publicacion';
+    const kind = parseKind(req.query.kind);
     const { data, error } = await supabase.from('posts').select(SELECT).eq('kind', kind).order('is_pinned', { ascending: false }).order('created_at', { ascending: false });
     if (error) throw error;
     const ids = data.map((p) => p.id);

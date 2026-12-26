@@ -10,11 +10,12 @@ export default function PostDetail() {
   const { id } = useParams();
   const { data: post, isLoading, isError } = usePost(id);
   if (isError) return <NotFound />;
-  const interview = post?.kind === 'entrevista';
+  const back = post?.kind === 'entrevista' ? { to: '/blog?tab=entrevistas', label: 'Volver a las entrevistas' }
+    : post?.kind === 'video' ? { to: '/videos', label: 'Volver a los videos' } : { to: '/blog', label: 'Volver al blog' };
   return (
     <div className="wrap py-10 md:py-16">
       <div className="mx-auto max-w-[680px]">
-        <Link to={interview ? '/blog?tab=entrevistas' : '/blog'} className="mb-5 inline-block font-semibold underline">← {interview ? 'Volver a las entrevistas' : 'Volver al blog'}</Link>
+        <Link to={back.to} className="mb-5 inline-block font-semibold underline">← {back.label}</Link>
         {isLoading || !post ? <Skeleton className="h-80" /> : (
           <>
             <Seo title={post.title ?? `Publicación · ${post.body?.slice(0, 50) ?? 'Blog'}`} description={post.body?.slice(0, 150)} path={`/blog/${post.id}`} image={post.post_media[0]?.url} />

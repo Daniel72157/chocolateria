@@ -18,11 +18,19 @@ export function toEmbed(raw: string): Embed {
   }
   if (host === 'facebook.com' || host === 'fb.watch') return { kind: 'iframe', src: `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(u.href)}&show_text=false` };
   if (host === 'drive.google.com') {
-    const id = u.pathname.match(/\/file\/d\/([\w-]+)/)?.[1];
+    const id = driveFileId(u.href);
     if (id) return { kind: 'iframe', src: `https://drive.google.com/file/d/${id}/preview` };
   }
   if (/\.(mp4|webm|mov)$/i.test(u.pathname)) return { kind: 'video', src: u.href };
   return { kind: 'link', src: u.href };
+}
+
+/** ID del archivo en un enlace de Google Drive (`/file/d/<id>/…`); null si no es un archivo de Drive. */
+export function driveFileId(raw: string): string | null {
+  let u: URL;
+  try { u = new URL(raw.trim()); } catch { return null; }
+  if (u.hostname !== 'drive.google.com') return null;
+  return u.pathname.match(/^\/file\/d\/([\w-]+)/)?.[1] ?? null;
 }
 
 /** Revisa que el archivo sea un video admitido y no pase del tamaño máximo. Devuelve el mensaje de error o null. */

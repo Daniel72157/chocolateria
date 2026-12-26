@@ -35,7 +35,7 @@ Si faltan `SUPABASE_URL` o `SUPABASE_SERVICE_ROLE_KEY`, la API arranca en **modo
 
 ### Variables de entorno (`.env.example`)
 - Front (solo prefijo `VITE_`): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_SITE_URL` (para canonical/og y sitemap).
-- Back: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `IP_HASH_SALT` (hash de IP en comentarios), `ALLOWED_ORIGIN` (CORS, separado por comas).
+- Back: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `IP_HASH_SALT` (hash de IP en comentarios), `ALLOWED_ORIGIN` (CORS, separado por comas), `GOOGLE_API_KEY` (opcional: clave de Google Cloud con la Drive API activada para el botón «Elegir de Drive»).
 - Nunca poner la service role con prefijo `VITE_`.
 
 ---
@@ -102,7 +102,8 @@ Alias `@/` → `src/` existe pero el código usa rutas relativas; sigue usando r
 | `/reconocimientos` | `pages/Recognitions.tsx` | Premios/sellos (PDF o imagen) |
 | `/pqr` | `pages/Pqr.tsx` | Formulario PQR → radicado `PQR-xxxxx` |
 | `/blog`, `/blog?tab=entrevistas` | `pages/Community.tsx` | Feed infinito de publicaciones o entrevistas |
-| `/blog/:id` | `pages/PostDetail.tsx` | Publicación + comentarios |
+| `/blog/:id` | `pages/PostDetail.tsx` | Publicación, entrevista o video + comentarios |
+| `/videos` | `pages/Videos.tsx` | Videos de la tienda en cuadrícula (posts con `kind = 'video'`) |
 | `/carrito` | `pages/Cart.tsx` | Carrito agrupado por catálogo |
 | `/pedido` | `pages/Checkout.tsx` | Formulario → POST /api/orders → abre WhatsApp |
 | `/pedido/confirmado/:code` | `pages/OrderConfirmed.tsx` | Confirmación (reabre WhatsApp desde sessionStorage) |
@@ -111,7 +112,7 @@ Alias `@/` → `src/` existe pero el código usa rutas relativas; sigue usando r
 | `*` | `pages/NotFound.tsx` | 404 |
 
 ### Panel (`/admin/*`, carga diferida, envuelto en `ProtectedRoute` + `AdminLayout`)
-`/admin/login` · `/admin` (Dashboard) · `productos[/nuevo|/:id]` · `categorias` · `publicaciones[/nueva|/:id]` · `entrevistas[/nueva|/:id]` (mismo `Posts`/`PostForm` con `kind="entrevista"`) · `tierra[/nueva|/:id]` · `reconocimientos[/nuevo|/:id]` · `comentarios` · `pqr` · `pedidos[/:id]` · `ajustes`.
+`/admin/login` · `/admin` (Dashboard) · `productos[/nuevo|/:id]` · `categorias` · `publicaciones[/nueva|/:id]` · `entrevistas[/nueva|/:id]` y `videos[/nuevo|/:id]` (mismo `Posts`/`PostForm` con `kind="entrevista"` o `kind="video"`; textos y rutas de cada tipo en `pages/admin/postKinds.ts`) · `tierra[/nueva|/:id]` · `reconocimientos[/nuevo|/:id]` · `comentarios` · `pqr` · `pedidos[/:id]` · `ajustes`.
 El menú lateral está en `components/layout/AdminLayout.tsx` (`LINKS`).
 
 ---
@@ -181,11 +182,12 @@ Clases inexistentes (no usar): `crema-100`, `crema-50`, `caramelo-*`, `cacao-*`.
 - `catalogs(slug PK, name, tagline, description, cover_url, accent, sort_order)`; slugs fijos: `canasta-familiar`, `snacks`, `industrial`; `accent` ∈ `oro | bosque | ink` (define colores en Catalog/CatalogIndex; por defecto `oro`).
 - `categories(catalog_slug, name, slug, sort_order)`.
 - `products` (+ `product_images`, `product_variants`): `price_cop` null solo si `price_on_request`; `min_qty`; `is_active` (visible), `is_available` (false = agotado), `is_featured` (portada), `tags` (`nuevo`, `mas-vendido`, `sin-azucar`, `vegano` tienen etiqueta en `TAG_LABEL`).
-- `posts(kind 'publicacion'|'entrevista', title, video_url, video_path, body, is_published, is_pinned, allow_comments)` + `post_media`, `post_reactions(post_id, visitor_id, type)` única por visitante, `post_comments(status pendiente|aprobado|rechazado, ip_hash)`.
+- `posts(kind 'publicacion'|'entrevista'|'video', title, video_url, video_path, body, is_published, is_pinned, allow_comments)` + `post_media`, `post_reactions(post_id, visitor_id, type)` única por visitante, `post_comments(status pendiente|aprobado|rechazado, ip_hash)`.
 - `orders` (código `PED-00001` por secuencia) + `order_items` (copia de nombre y precio al momento del pedido). Estados: `nuevo → confirmado → en_preparacion → entregado | cancelado`.
 - `pqr` (código `PQR-xxxxx`, tipos peticion/queja/reclamo/sugerencia/felicitacion, estados nuevo/en_proceso/resuelto).
 - `awards` (imagen miniatura + PDF opcional, orden manual).
 - `land_tiles` (Nuestra tierra, orden manual).
+- `admin_settings` (**una sola fila, id = 1**, sin lectura pública): `drive_folder_id` (videos de la tienda) y `drive_interviews_folder_id` (entrevistas), las carpetas de Google Drive del botón «Elegir de Drive». Va aparte de `store_settings` porque esa tabla es de lectura pública.
 - RLS activado en todo; lectura pública solo de lo visible. orders, order_items, post_reactions y pqr: solo backend.
 - Storage, buckets públicos: `products`, `posts`, `catalogs`, `land` (5 MB, imágenes), `awards` (15 MB, admite PDF) y `videos` (50 MB, MP4/WebM/MOV; videos de entrevistas subidos como archivo).
 
@@ -207,6 +209,7 @@ Panel (`/api/admin/*`, header `Authorization: Bearer <token Supabase>`; `require
 - `GET /me`, `GET /stats`, `PUT /settings`, `PUT /about`, `PUT /catalogs/:slug`
 - `products`: GET lista (filtros catalog/category/status/q, 20/página), GET/:id, POST, PUT/:id, PATCH/:id (activo/disponible/destacado), PUT/:id/images, POST/:id/duplicate, DELETE/:id
 - `categories`, `posts`, `awards` (+ `PUT /order`), `land` (+ `PUT /order`), `comments` (PATCH status), `pqr` (PATCH status), `orders` (GET, GET/:id, PATCH status)
+- `drive`: `GET|PUT /folder` (carpetas de Drive de videos y entrevistas en `admin_settings`) y `GET /videos?kind=video|entrevista` (lista los videos de la carpeta de ese tipo con la Drive API y `GOOGLE_API_KEY`; la carpeta debe estar compartida como «Cualquier persona con el enlace»)
 - `uploads`: `POST /sign` (URL firmada; el navegador sube directo a Storage) y `DELETE /`
 
 Middlewares: `helmet`, CORS por `ALLOWED_ORIGIN`, JSON máx. 200 kb, `publicLimiter` 120 req/min, `writeLimiter` 10 cada 10 min (pedidos, comentarios, PQR), `publicCache` (GET públicos `s-maxage=60, stale-while-revalidate=300`; admin `no-store`). Validación con `validate(schema)` de zod. Honeypot `website` (debe llegar vacío) en pedidos, comentarios y PQR.
@@ -240,7 +243,7 @@ Middlewares: `helmet`, CORS por `ALLOWED_ORIGIN`, JSON máx. 200 kb, `publicLimi
 | Pasos de "Del campo a la mesa" | `STAGES` en `src/pages/home/Process.tsx` |
 | Texto del cupón de contacto | `src/pages/home/Contact.tsx` |
 | Orden o presencia de secciones de la portada | `src/pages/Home.tsx` |
-| Enlaces del menú superior | `src/components/layout/Navbar.tsx`: escritorio (JSX + `CATALOGS`) **y** menú móvil (array inline). Cambiar ambos |
+| Enlaces del menú superior | `src/components/layout/Navbar.tsx`: escritorio (JSX + `CATALOGS`) **y** menú móvil (array inline). Cambiar ambos. El menú completo se muestra desde `lg` (1024 px) y ya está casi lleno: si se agrega otro enlace, revisar que quepa en 1024 px |
 | Enlaces del pie | `src/components/layout/Footer.tsx` (bloque final de `Link`s) |
 | Textos de "Dónde encontrarnos" (intro de cada local, fotos de abajo) | `src/pages/Where.tsx` |
 | Política de privacidad | `src/pages/Privacy.tsx` |
@@ -250,7 +253,8 @@ Middlewares: `helmet`, CORS por `ALLOWED_ORIGIN`, JSON máx. 200 kb, `publicLimi
 | Nuevo campo en Ajustes | Columna en `schema.sql` (bloque al final) → `StoreSettings` en `shared/types.ts` → `settingsInput` en `schemas.ts` → `PUT /settings` en `settings.admin.ts` → formulario `pages/admin/Settings.tsx` → `shared/seed.ts` |
 | Nueva etiqueta de producto | `TAG_LABEL` en `src/lib/format.ts` (y tono en `ProductCard`/`ProductDetail` si no es dorado) |
 | Nueva plataforma de video en el blog | `toEmbed` en `src/lib/video.ts` + prueba en `tests/video.test.ts` |
-| Video de entrevista (enlace o archivo) | `VideoField` en `src/pages/admin/PostForm.tsx`. Con archivo: `video_url` = URL pública y `video_path` = ruta en `videos`; `posts.admin.ts` borra el archivo anterior al reemplazarlo o al eliminar la entrevista. Reproducción: `components/forum/VideoEmbed.tsx` (`<video>` para .mp4/.webm/.mov, iframe para plataformas) |
+| Nuevo tipo de publicación (como `video`) | `POST_KINDS` en `shared/schemas.ts` (+ refinamientos de `postInput`), constraint `posts_kind_check` en `schema.sql`, `KIND_UI` en `pages/admin/postKinds.ts`, rutas en `App.tsx`, `LINKS` del panel, página pública y enlace de vuelta en `PostDetail.tsx` |
+| Video de entrevista o de la página Videos (enlace, Google Drive o archivo) | `VideoField` en `src/pages/admin/PostForm.tsx`. Con Drive: `DrivePicker.tsx` lista la carpeta (`server/routes/admin/drive.admin.ts`) y se guarda `video_url` = `driveFileUrl(id)`; las dos carpetas (Videos y Entrevistas) se configuran en Panel → Ajustes (`DriveFolder` en `Settings.tsx`). Con archivo: `video_url` = URL pública y `video_path` = ruta en `videos`; `posts.admin.ts` borra el archivo anterior al reemplazarlo o al eliminar la entrevista. Reproducción: `components/forum/VideoEmbed.tsx` (`<video>` para .mp4/.webm/.mov, iframe para plataformas) |
 | Subir el límite de tamaño de video | `file_size_limit` del bucket `videos` en Supabase **y** `MAX_VIDEO_MB` en `shared/schemas.ts` (el plan gratuito de Supabase no pasa de 50 MB por archivo) |
 | Formato del mensaje de WhatsApp del pedido | `server/lib/whatsapp.ts` + `tests/orders.test.ts` |
 | Reglas de precio/domicilio | `server/lib/orders.ts` (backend) **y** `deliveryFeeFor` en `src/lib/cart-helpers.ts` (lo usan `Checkout.tsx` y `Comanda.tsx`), con pruebas en `tests/orders.test.ts` y `tests/cart-helpers.test.ts` |

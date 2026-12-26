@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { supabase } from '../lib/supabase.js';
 import { validate } from '../middleware/validate.js';
 import { writeLimiter } from '../middleware/rateLimit.js';
-import { commentInput, reactionDelete, reactionInput } from '../../shared/schemas.js';
+import { commentInput, parseKind, reactionDelete, reactionInput } from '../../shared/schemas.js';
 
 const router = Router();
 const PAGE = 10;
@@ -14,7 +14,7 @@ router.get('/', async (req, res, next) => {
   try {
     const cursor = typeof req.query.cursor === 'string' ? req.query.cursor : null; // created_at ISO
     const visitorId = typeof req.query.visitorId === 'string' ? req.query.visitorId : null;
-    const kind = req.query.kind === 'entrevista' ? 'entrevista' : 'publicacion';
+    const kind = parseKind(req.query.kind);
     let q = supabase
       .from('posts')
       .select('id, kind, title, video_url, body, is_pinned, allow_comments, created_at, post_media(url, width, height, sort_order)')

@@ -96,8 +96,11 @@ export const productQuickPatch = z.object({
   isFeatured: z.boolean().optional(),
 });
 
-export const POST_KINDS = ['publicacion', 'entrevista'] as const;
+/** Tipos de publicación (misma tabla `posts`): entradas del blog, entrevistas y videos de la tienda. */
+export const POST_KINDS = ['publicacion', 'entrevista', 'video'] as const;
 export type PostKind = (typeof POST_KINDS)[number];
+/** Lee el tipo de la query (?kind=); cualquier valor desconocido es 'publicacion'. */
+export const parseKind = (v: unknown): PostKind => ((POST_KINDS as readonly unknown[]).includes(v) ? (v as PostKind) : 'publicacion');
 
 export const postInput = z
   .object({
@@ -126,9 +129,13 @@ export const postInput = z
     message: 'Agrega texto, un video o al menos una imagen',
     path: ['body'],
   })
-  .refine((p) => p.kind !== 'entrevista' || (p.title && p.title.length >= 2), {
-    message: 'Escribe el título de la entrevista',
+  .refine((p) => p.kind === 'publicacion' || (p.title && p.title.length >= 2), {
+    message: 'Escribe el título',
     path: ['title'],
+  })
+  .refine((p) => p.kind !== 'video' || !!p.videoUrl, {
+    message: 'Agrega el video: pega un enlace o sube el archivo',
+    path: ['videoUrl'],
   });
 export type PostInput = z.infer<typeof postInput>;
 
@@ -253,3 +260,28 @@ export const pqrInput = z.object({
 });
 export type PqrInput = z.infer<typeof pqrInput>;
 export const pqrPatch = z.object({ status: z.enum(PQR_STATUSES) });
+
+/* ---------- Carpeta de Google Drive con los videos (panel) ---------- */
+const isDriveId = (s: string) => /^[\w-]{10,}$/.test(s);
+/** ID de una carpeta de Google Drive a partir de su enlace (o del ID pegado tal cual); null si no se reconoce. */
+export function driveFolderId(input: string): string | null {
+  const v = input.trim();
+  if (isDriveId(v)) return v;
+  let u: URL;
+  try { u = new URL(v); } catch { return null; }
+  if (u.hostname !== 'drive.google.com') return null;
+  const parts = u.pathname.split('/');
+  const i = parts.indexOf('folders');
+  const id = i >= 0 ? parts[i + 1] : u.searchParams.get('id');
+  return id && isDriveId(id) ? id : null;
+}
+/** Enlace de un archivo de Drive, el que guarda la publicación (VideoEmbed lo convierte al reproductor de Drive). */
+export const driveFileUrl = (id: string) => `https://drive.google.com/file/d/${id}/view`;
+/** Carpetas de Drive por tipo: videos de la tienda y entrevistas. */
+export const DRIVE_KINDS = ['video', 'entrevista'] as const;
+export type DriveKind = (typeof DRIVE_KINDS)[number];
+/** El tipo de carpeta pedido o null si no tiene carpeta de Drive. */
+export const parseDriveKind = (v: unknown): DriveKind | null => ((DRIVE_KINDS as readonly unknown[]).includes(v) ? (v as DriveKind) : null);
+const folderField = (label: string) => z.string().trim().max(300).refine((v) => v === '' || driveFolderId(v) !== null, `Carpeta de ${label}: pega el enlace de una carpeta de Google Drive`);
+/** Vacío = quitar la carpeta. */
+export const driveFolderInput = z.object({ video: folderField('videos'), entrevista: folderField('entrevistas') });

@@ -4,7 +4,7 @@
 import { Router } from 'express';
 import { validate } from '../middleware/validate.js';
 import { writeLimiter } from '../middleware/rateLimit.js';
-import { pqrInput, commentInput, orderInput, reactionDelete, reactionInput, type OrderInput } from '../../shared/schemas.js';
+import { pqrInput, commentInput, orderInput, parseKind, reactionDelete, reactionInput, type OrderInput } from '../../shared/schemas.js';
 import * as seed from '../../shared/seed.js';
 import { landTiles } from '../../shared/land.js';
 import type { Post, PostComment, ReactionType } from '../../shared/types.js';
@@ -62,8 +62,8 @@ router.get('/products/:slug', (req, res) => {
 router.get('/posts', (req, res) => {
   const visitorId = typeof req.query.visitorId === 'string' ? req.query.visitorId : null;
   const cursor = typeof req.query.cursor === 'string' ? req.query.cursor : null;
-  // En el modo demo no hay entrevistas de ejemplo.
-  if (req.query.kind === 'entrevista') return res.json({ data: { items: [], nextCursor: null } });
+  // En el modo demo solo hay entradas del blog de ejemplo (ni entrevistas ni videos).
+  if (parseKind(req.query.kind) !== 'publicacion') return res.json({ data: { items: [], nextCursor: null } });
   let list = [...seed.posts].sort((a, b) => Number(b.is_pinned) - Number(a.is_pinned) || b.created_at.localeCompare(a.created_at));
   if (cursor) list = list.filter((p) => !p.is_pinned && p.created_at < cursor);
   const page = list.slice(0, 10);

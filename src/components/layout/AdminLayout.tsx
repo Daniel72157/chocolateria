@@ -1,6 +1,6 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { LayoutDashboard, Package, Tags, Newspaper, MessageSquare, ClipboardList, Inbox, Settings, LogOut, ExternalLink, Mic, Award, Mountain } from 'lucide-react';
+import { LayoutDashboard, Package, Tags, Newspaper, MessageSquare, ClipboardList, Inbox, Settings, LogOut, ExternalLink, Mic, Award, Mountain, Clapperboard } from 'lucide-react';
 import { api } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
 import Toasts from '../ui/Toasts';
@@ -13,6 +13,7 @@ const LINKS = [
   { to: '/admin/publicaciones', label: 'Blog', Icon: Newspaper },
   { to: '/admin/tierra', label: 'Nuestra tierra', Icon: Mountain },
   { to: '/admin/entrevistas', label: 'Entrevistas', Icon: Mic },
+  { to: '/admin/videos', label: 'Videos', Icon: Clapperboard },
   { to: '/admin/reconocimientos', label: 'Reconocimientos', Icon: Award },
   { to: '/admin/comentarios', label: 'Comentarios', Icon: MessageSquare, badge: true },
   { to: '/admin/pqr', label: 'PQR', Icon: Inbox },

@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { api } from '../../lib/api';
-import { useAdminMutation, json } from '../../hooks/useAdmin';
+import { useAdminGet, useAdminMutation, json } from '../../hooks/useAdmin';
 import { useAbout, useSettings } from '../../hooks/useProducts';
-import { settingsInput } from '../../../shared/schemas';
+import { driveFolderInput, settingsInput } from '../../../shared/schemas';
 import ImageList from '../../components/ui/ImageList';
 import { toast } from '../../store/toast';
 import type { OpeningHour } from '../../../shared/types';
@@ -23,6 +23,33 @@ function HoursEditor({ id, hours, setHours }: { id: string; hours: OpeningHour[]
       ))}
       <button type="button" className="btn btn-soft btn-sm justify-self-start" onClick={() => setHours([...hours, { day: '', hours: '' }])}><Plus size={16} aria-hidden /> Agregar horario</button>
     </div>
+  );
+}
+
+/** Carpetas de Google Drive de donde salen los videos del botón «Elegir de Drive»: una para Videos y otra para Entrevistas
+ *  (no son públicas: se guardan en admin_settings). */
+function DriveFolder() {
+  const { data } = useAdminGet<{ video: string; entrevista: string; keyConfigured: boolean }>(['drive-folder'], '/admin/drive/folder');
+  const [folders, setFolders] = useState({ video: '', entrevista: '' });
+  useEffect(() => { if (data) setFolders({ video: data.video, entrevista: data.entrevista }); }, [data]);
+  const save = useAdminMutation((p: unknown) => api('/admin/drive/folder', json('PUT', p)), { invalidate: [['admin', 'drive-folder'], ['admin', 'drive-videos']], ok: 'Carpetas de Drive guardadas' });
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const r = driveFolderInput.safeParse(folders);
+    if (!r.success) return toast.error(r.error.issues[0].message);
+    save.mutate(r.data);
+  };
+  return (
+    <form onSubmit={submit} aria-labelledby="dv" className="grid gap-4 bg-crema p-5">
+      <h2 id="dv" className="font-display text-2xl">Videos de Google Drive</h2>
+      <p className="t-small">De estas carpetas salen los videos del botón «Elegir de Drive». Comparte cada una como <strong>«Cualquier persona con el enlace»</strong> (Lector) y guarda en ellas solo videos que puedan ser públicos.</p>
+      {([['video', 'Carpeta de la página Videos'], ['entrevista', 'Carpeta de Entrevistas']] as const).map(([k, l]) => (
+        <div key={k}><label className="label" htmlFor={`s-drive-${k}`}>{l}</label>
+          <input id={`s-drive-${k}`} type="url" inputMode="url" className="field !bg-papel" placeholder="https://drive.google.com/drive/folders/…" value={folders[k]} onChange={(e) => setFolders({ ...folders, [k]: e.target.value })} /></div>
+      ))}
+      {data && !data.keyConfigured && <p role="note" className="t-small font-semibold text-rojo">Falta la clave de Google en el servidor (variable GOOGLE_API_KEY). Sin ella no se pueden listar los videos.</p>}
+      <button type="submit" className="btn btn-primary justify-self-start" disabled={save.isPending}>Guardar carpetas</button>
+    </form>
   );
 }
 
@@ -79,6 +106,8 @@ export default function Settings() {
         </fieldset>
         <button type="submit" className="btn btn-primary justify-self-start" disabled={saveS.isPending}>Guardar ajustes</button>
       </form>
+
+      <DriveFolder />
 
       <section aria-labelledby="ab" className="grid gap-4">
         <h2 id="ab" className="t-h2 text-3xl">Quiénes somos (Inicio)</h2>

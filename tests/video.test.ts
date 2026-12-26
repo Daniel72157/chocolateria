@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkVideo, toEmbed } from '../src/lib/video';
+import { checkVideo, driveFileId, toEmbed } from '../src/lib/video';
 
 describe('toEmbed', () => {
   it('reconoce los enlaces de YouTube', () => {
@@ -40,5 +40,17 @@ describe('checkVideo', () => {
     expect(checkVideo({ type: 'video/x-msvideo', size: MB })).toMatch(/Formato no admitido/);
     expect(checkVideo({ type: 'image/png', size: MB })).toMatch(/Formato no admitido/);
     expect(checkVideo({ type: 'video/mp4', size: 51 * MB })).toMatch(/50 MB/);
+  });
+});
+
+describe('driveFileId', () => {
+  it('saca el ID de un archivo de Drive y lo usa para el reproductor', () => {
+    expect(driveFileId('https://drive.google.com/file/d/1AbC_d-9/view?usp=sharing')).toBe('1AbC_d-9');
+    expect(toEmbed('https://drive.google.com/file/d/1AbC_d-9/view')).toEqual({ kind: 'iframe', src: 'https://drive.google.com/file/d/1AbC_d-9/preview' });
+  });
+  it('devuelve null si no es un archivo de Drive', () => {
+    expect(driveFileId('https://drive.google.com/drive/folders/1AbC')).toBeNull();
+    expect(driveFileId('https://www.youtube.com/watch?v=abc')).toBeNull();
+    expect(driveFileId('no es un enlace')).toBeNull();
   });
 });

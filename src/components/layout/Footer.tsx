@@ -56,6 +56,7 @@ export default function Footer() {
             <Link to="/tienda" className="hover:underline">Tienda virtual</Link>
             <Link to="/donde-encontrarnos" className="hover:underline">Dónde encontrarnos</Link>
             <Link to="/blog" className="hover:underline">Blog</Link>
+            <Link to="/videos" className="hover:underline">Videos</Link>
             <Link to="/reconocimientos" className="hover:underline">Reconocimientos</Link>
             <Link to="/pqr" className="hover:underline">PQR</Link>
             <Link to="/privacidad" className="hover:underline">Privacidad</Link>
